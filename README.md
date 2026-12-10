@@ -37,6 +37,8 @@ S20P 单独编译：
 
 OpenClash 源码来自 [`vernesong/OpenClash`](https://github.com/vernesong/OpenClash) 的 `dev` 分支。
 
+S20P 已启用 OpenClash 自带的 `CONFIG_LUCI_APP_OPENCLASH_INCLUDE_CORE=y` 编译选项。编译时会按 `aarch64_*` 架构选择 `linux-arm64` Meta（Mihomo）内核，并预装为 `/etc/openclash/core/clash_meta`，避免首次启动后再从路由器网络下载核心。该步骤仍需要 GitHub Actions 编译环境能够访问 OpenClash core 下载源。
+
 S20P 额外加入：
 
 - `luci-app-aurora-config`
