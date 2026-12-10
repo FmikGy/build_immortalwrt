@@ -25,6 +25,9 @@ else
     echo 'PasswordAuthentication yes' >> "$SSHD_CONFIG"
 fi
 
+# Ensure the OpenSSH daemon starts automatically after first boot.
+[ -x /etc/init.d/sshd ] && /etc/init.d/sshd enable
+
 exit 0
 EOF
 chmod +x ./package/base-files/files/etc/uci-defaults/99-openssh-root
