@@ -35,7 +35,7 @@ S20P 单独编译：
 
 - `luci-app-openclash`
 
-OpenClash 源码来自 [`vernesong/OpenClash`](https://github.com/vernesong/OpenClash) 的 `dev` 分支。
+OpenClash 源码来自 [`vernesong/OpenClash`](https://github.com/vernesong/OpenClash) 的 `dev` 分支。每次编译都会重新浅克隆该分支最新提交，不使用 feeds 中的旧副本；Actions 日志与 Release 会记录实际提交号。
 
 S20P 每次编译都会查询 [MetaCubeX/Mihomo](https://github.com/MetaCubeX/mihomo) 的 GitHub Latest Release（仅正式稳定版），自动下载对应版本的 `mihomo-linux-arm64-<版本号>.gz`，校验 GitHub Release API 提供的 SHA-256，解压并预装为 `/etc/openclash/core/clash_meta`。Actions / Release 说明会记录实际打包的 Mihomo 版本；无需手动更新版本号。此方案关闭 OpenClash 自带的旧核心下载选项，避免覆盖官方最新内核。构建服务器需要能够访问 `api.github.com` 和 `github.com`；若官方 Release 或下载不可用，构建会报错，不会静默退回旧内核。
 
@@ -55,6 +55,11 @@ S20P 额外加入：
 - `luci-app-uhttpd`
 - `luci-app-upnp`
 - `luci-app-vsftpd`
+- `ua3f`：官方 UA3F v3.7.0，包含 LuCI 管理页面及简体中文翻译
+- `kmod-nft-queue`、`kmod-nft-tproxy`：UA3F 在 nftables 下使用的内核模块
+- `kmod-wireguard`、`wireguard-tools`、`luci-proto-wireguard`：WireGuard 内核、工具及 LuCI 网络协议支持
+
+UA3F 官方仓库将 LuCI 页面集成在 `ua3f` 包中，不需要额外的 `luci-app-ua3f`。UA3F 源码固定使用稳定版 `v3.7.0`，避免追踪未发布的开发提交。WireGuard 通过 LuCI「网络 → 接口」添加 WireGuard 接口。
 
 Aurora 两个软件包分别来自 [`eamonxg/luci-app-aurora-config`](https://github.com/eamonxg/luci-app-aurora-config) 与 [`eamonxg/luci-theme-aurora`](https://github.com/eamonxg/luci-theme-aurora) 的 `master` 分支。它们只在 S20P 构建时克隆，不会改变现有 AX6000 固件的软件包集合。
 
@@ -111,10 +116,10 @@ S20P 上游设备定义已经启用 USB 3.0，并包含 eMMC、NVMe 与基础文
 ## 配置结构
 
 - `Config/Redmi-AX6000.txt`：Redmi AX6000 双布局设备选择
-- `Config/Super-Gateway-S20P.txt`：Super Gateway S20P / Filogic 设备、LuCI 插件、简体中文与 USB 驱动配置
+- `Config/Super-Gateway-S20P.txt`：Super Gateway S20P / Filogic 设备、LuCI 插件、UA3F、WireGuard、简体中文与 USB 驱动配置
 - `Config/GENERAL.txt`：通用构建配置，包括 OpenSSH、uHTTPd、TTYD、DDNS 等
 - `Config/PRIVATE.txt`：通用私人插件选择，目前为 OpenClash
-- `Scripts/Packages.sh`：加入 OpenClash；仅 S20P 构建额外克隆 Aurora app 与 theme
+- `Scripts/Packages.sh`：每次构建拉取最新 OpenClash dev；S20P 额外克隆 UA3F v3.7.0 与 Aurora app/theme
 - `Scripts/Download-Mihomo.sh`：S20P 每次构建时下载、校验并预装官方最新稳定版 Mihomo ARM64 内核
 - `Scripts/Handles.sh`：源码修正扩展
 - `Scripts/Settings.sh`：OpenSSH root 登录、S20P 简体中文默认语言与 opkg 北大镜像设置
