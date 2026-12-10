@@ -90,6 +90,17 @@ S20P 上游设备定义已经启用 USB 3.0，并包含 eMMC、NVMe 与基础文
 
 **注意：** OpenSSH 的 root 密码登录要求设备上的 root 已设置非空密码。请首次登录后立即设置强密码；不要将 SSH 密码登录直接暴露到公网。
 
+## Shell 与性能测试
+
+S20P 单独安装 GNU Bash 5.2.37，并将 root 在 `/etc/passwd` 中的登录 Shell 设为 `/bin/bash`。因此 OpenSSH 登录以及 TTYD 默认的 `/bin/login` 都会进入 Bash。BusyBox ash 仍保留，`/bin/sh` 不变，OpenWrt 的启动脚本继续使用 ash；Redmi AX6000 不受影响。
+
+同时加入：
+
+- `iperf3`：标准版网络吞吐量测试工具。服务端运行 `iperf3 -s`；客户端运行 `iperf3 -c <服务端IP>`。
+- `coremark`：CPU 整数性能基准，启用 `-O3` 和 4 线程（对应 MT7986A 四核）。可运行 `/bin/coremark` 直接测试，或运行 `/etc/coremark.sh` 将结果写入 `/etc/bench.log`。
+
+CoreMark 上游包带有一次性首启任务：首次启动会安排在凌晨 4 点执行一次测试，记录结果后移除该 cron 任务；不会每天持续占用 CPU。需要立即测试时可手动运行上述命令。
+
 ## opkg 软件源
 
 固件首次启动时会自动把 `/etc/opkg/distfeeds.conf` 中的：
@@ -116,13 +127,13 @@ S20P 上游设备定义已经启用 USB 3.0，并包含 eMMC、NVMe 与基础文
 ## 配置结构
 
 - `Config/Redmi-AX6000.txt`：Redmi AX6000 双布局设备选择
-- `Config/Super-Gateway-S20P.txt`：Super Gateway S20P / Filogic 设备、LuCI 插件、UA3F、WireGuard、简体中文与 USB 驱动配置
+- `Config/Super-Gateway-S20P.txt`：Super Gateway S20P / Filogic 设备、LuCI 插件、UA3F、WireGuard、Bash、iperf3、CoreMark、简体中文与 USB 驱动配置
 - `Config/GENERAL.txt`：通用构建配置，包括 OpenSSH、uHTTPd、TTYD、DDNS 等
 - `Config/PRIVATE.txt`：通用私人插件选择，目前为 OpenClash
 - `Scripts/Packages.sh`：每次构建拉取最新 OpenClash dev；S20P 额外克隆 UA3F v3.7.0 与 Aurora app/theme
 - `Scripts/Download-Mihomo.sh`：S20P 每次构建时下载、校验并预装官方最新稳定版 Mihomo ARM64 内核
 - `Scripts/Handles.sh`：源码修正扩展
-- `Scripts/Settings.sh`：OpenSSH root 登录、S20P 简体中文默认语言与 opkg 北大镜像设置
+- `Scripts/Settings.sh`：OpenSSH root 登录、S20P Bash 默认登录 Shell、简体中文默认语言与 opkg 北大镜像设置
 - `.github/workflows/MTK-ALL.yml`：编译入口与设备 / 上游选择
 - `.github/workflows/WRT-CORE.yml`：公共编译核心
 
