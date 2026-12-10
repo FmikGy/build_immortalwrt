@@ -99,5 +99,6 @@ CONFIG_PACKAGE_kmod-usb-serial-cp210x=y
 # GENERAL.txt：luci-app-ddns、luci-app-ttyd、luci-app-uhttpd 与 OpenSSH
 # PRIVATE.txt：luci-app-openclash
 
-# OpenClash Meta (Mihomo) ARM64 core: pre-bundle during firmware build
-CONFIG_LUCI_APP_OPENCLASH_INCLUDE_CORE=y
+# Mihomo is downloaded from MetaCubeX Latest Release by CI.
+# Disable OpenClash's older built-in core download.
+# CONFIG_LUCI_APP_OPENCLASH_INCLUDE_CORE is not set

@@ -37,7 +37,7 @@ S20P 单独编译：
 
 OpenClash 源码来自 [`vernesong/OpenClash`](https://github.com/vernesong/OpenClash) 的 `dev` 分支。
 
-S20P 已启用 OpenClash 自带的 `CONFIG_LUCI_APP_OPENCLASH_INCLUDE_CORE=y` 编译选项。编译时会按 `aarch64_*` 架构选择 `linux-arm64` Meta（Mihomo）内核，并预装为 `/etc/openclash/core/clash_meta`，避免首次启动后再从路由器网络下载核心。该步骤仍需要 GitHub Actions 编译环境能够访问 OpenClash core 下载源。
+S20P 每次编译都会查询 [MetaCubeX/Mihomo](https://github.com/MetaCubeX/mihomo) 的 GitHub Latest Release（仅正式稳定版），自动下载对应版本的 `mihomo-linux-arm64-<版本号>.gz`，校验 GitHub Release API 提供的 SHA-256，解压并预装为 `/etc/openclash/core/clash_meta`。Actions / Release 说明会记录实际打包的 Mihomo 版本；无需手动更新版本号。此方案关闭 OpenClash 自带的旧核心下载选项，避免覆盖官方最新内核。构建服务器需要能够访问 `api.github.com` 和 `github.com`；若官方 Release 或下载不可用，构建会报错，不会静默退回旧内核。
 
 S20P 额外加入：
 
@@ -115,6 +115,7 @@ S20P 上游设备定义已经启用 USB 3.0，并包含 eMMC、NVMe 与基础文
 - `Config/GENERAL.txt`：通用构建配置，包括 OpenSSH、uHTTPd、TTYD、DDNS 等
 - `Config/PRIVATE.txt`：通用私人插件选择，目前为 OpenClash
 - `Scripts/Packages.sh`：加入 OpenClash；仅 S20P 构建额外克隆 Aurora app 与 theme
+- `Scripts/Download-Mihomo.sh`：S20P 每次构建时下载、校验并预装官方最新稳定版 Mihomo ARM64 内核
 - `Scripts/Handles.sh`：源码修正扩展
 - `Scripts/Settings.sh`：OpenSSH root 登录、S20P 简体中文默认语言与 opkg 北大镜像设置
 - `.github/workflows/MTK-ALL.yml`：编译入口与设备 / 上游选择

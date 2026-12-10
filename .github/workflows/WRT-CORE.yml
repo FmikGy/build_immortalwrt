@@ -143,6 +143,13 @@ jobs:
           "$GITHUB_WORKSPACE/Scripts/Settings.sh"
           make defconfig
 
+      - name: Download Latest Mihomo Core
+        if: ${{ env.WRT_CONFIG == 'Super-Gateway-S20P' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          "$GITHUB_WORKSPACE/Scripts/Download-Mihomo.sh"
+
       - name: SSH Connection
         if: ${{ inputs.WRT_SSH }}
         uses: P3TERX/ssh2actions@v1.0.0
@@ -224,6 +231,7 @@ jobs:
             配置：${{ env.WRT_CONFIG }}
             平台：${{ env.WRT_TARGET }}/${{ env.WRT_SUBTARGET }}
             内核：${{ env.WRT_KVER }}
+            Mihomo：${{ env.MIHOMO_VERSION }}
 
             LuCI 插件 / 主题：
             ${{ env.WRT_LIST }}
