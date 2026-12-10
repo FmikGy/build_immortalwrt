@@ -90,6 +90,17 @@ S20P 上游设备定义已经启用 USB 3.0，并包含 eMMC、NVMe 与基础文
 
 **注意：** OpenSSH 的 root 密码登录要求设备上的 root 已设置非空密码。请首次登录后立即设置强密码；不要将 SSH 密码登录直接暴露到公网。
 
+## MMC / eMMC / SD 卡管理
+
+S20P 加入 ImmortalWrt 24.10 feed 中的 `mmc-utils`，安装命令为 `/sbin/mmc`。它是 MMC 子系统的用户空间管理工具，不是 LuCI 图形插件；用于读取 eMMC EXT_CSD 信息、查看设备能力，以及执行受支持的 MMC/SD 管理操作。S20P 设备配置已由上游提供 MMC 内核支持。
+
+例如查看 eMMC 的 EXT_CSD：
+```sh
+mmc extcsd read /dev/mmcblk0
+```
+
+注意：`mmc-utils` 中部分写入、擦除、sanitize、boot 分区配置和写保护命令会直接修改存储设备，可能造成数据丢失或设备无法启动。执行前必须确认设备节点和命令参数；不要对不确定的设备运行破坏性操作。
+
 ## Shell 与性能测试
 
 S20P 单独安装 GNU Bash 5.2.37，并将 root 在 `/etc/passwd` 中的登录 Shell 设为 `/bin/bash`。因此 OpenSSH 登录以及 TTYD 默认的 `/bin/login` 都会进入 Bash。BusyBox ash 仍保留，`/bin/sh` 不变，OpenWrt 的启动脚本继续使用 ash；Redmi AX6000 不受影响。
@@ -127,7 +138,7 @@ CoreMark 上游包带有一次性首启任务：首次启动会安排在凌晨 4
 ## 配置结构
 
 - `Config/Redmi-AX6000.txt`：Redmi AX6000 双布局设备选择
-- `Config/Super-Gateway-S20P.txt`：Super Gateway S20P / Filogic 设备、LuCI 插件、UA3F、WireGuard、Bash、iperf3、CoreMark、简体中文与 USB 驱动配置
+- `Config/Super-Gateway-S20P.txt`：Super Gateway S20P / Filogic 设备、LuCI 插件、UA3F、WireGuard、Bash、iperf3、CoreMark、mmc-utils、简体中文与 USB 驱动配置
 - `Config/GENERAL.txt`：通用构建配置，包括 OpenSSH、uHTTPd、TTYD、DDNS 等
 - `Config/PRIVATE.txt`：通用私人插件选择，目前为 OpenClash
 - `Scripts/Packages.sh`：每次构建拉取最新 OpenClash dev；S20P 额外克隆 UA3F v3.7.0 与 Aurora app/theme

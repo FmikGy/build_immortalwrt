@@ -68,6 +68,9 @@ CONFIG_PACKAGE_bash=y
 # iperf3 标准版（不启用 SSL 认证变体）。
 CONFIG_PACKAGE_iperf3=y
 
+# mmc-utils：MMC/eMMC/SD 卡用户空间管理工具，安装 /sbin/mmc。
+CONFIG_PACKAGE_mmc-utils=y
+
 # CoreMark：MT7986A 四核 CPU，按四线程构建。
 CONFIG_PACKAGE_coremark=y
 CONFIG_COREMARK_OPTIMIZE_O3=y
