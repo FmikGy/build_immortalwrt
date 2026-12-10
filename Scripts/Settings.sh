@@ -34,6 +34,18 @@ chmod +x ./package/base-files/files/etc/uci-defaults/99-openssh-root
 
 # S20P：首启时将 LuCI 默认语言设置为简体中文（翻译包在设备配置中选择）。
 if [[ "${WRT_CONFIG:-}" == "Super-Gateway-S20P" ]]; then
+    # S20P：首次启动时将 LAN 默认地址设为 192.168.1.1。
+    # uci-defaults 成功执行后会被系统移除，不会在后续重启时覆盖用户修改。
+    cat > ./package/base-files/files/etc/uci-defaults/99-s20p-lan-ip <<'EOF'
+#!/bin/sh
+
+uci -q set network.lan.ipaddr='192.168.1.1'
+uci -q commit network
+
+exit 0
+EOF
+    chmod +x ./package/base-files/files/etc/uci-defaults/99-s20p-lan-ip
+
     cat > ./package/base-files/files/etc/uci-defaults/99-luci-language-zh-cn <<'EOF'
 #!/bin/sh
 

@@ -63,7 +63,7 @@ UA3F 官方仓库将 LuCI 页面集成在 `ua3f` 包中，不需要额外的 `lu
 
 Aurora 两个软件包分别来自 [`eamonxg/luci-app-aurora-config`](https://github.com/eamonxg/luci-app-aurora-config) 与 [`eamonxg/luci-theme-aurora`](https://github.com/eamonxg/luci-theme-aurora) 的 `master` 分支。它们只在 S20P 构建时克隆，不会改变现有 AX6000 固件的软件包集合。
 
-S20P 默认 LuCI 语言设为简体中文，并选择 Aurora 主题；各个已提供简体中文翻译的 LuCI 应用也会一并安装翻译包。
+S20P 默认 LuCI 语言设为简体中文，并选择 Aurora 主题；各个已提供简体中文翻译的 LuCI 应用也会一并安装翻译包。 S20P 首次启动时会将 LAN 默认地址设为 `192.168.1.1`，子网掩码、DHCP 与 WAN 设置保持上游默认；该 UCI 默认脚本只执行一次。
 
 ## S20P USB 与存储支持
 
