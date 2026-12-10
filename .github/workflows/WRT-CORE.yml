@@ -32,7 +32,7 @@ env:
 
 jobs:
   core:
-    name: Redmi-AX6000-${{ inputs.WRT_SOURCE }}
+    name: ${{ inputs.WRT_CONFIG }}-${{ inputs.WRT_SOURCE }}
     runs-on: ubuntu-latest
 
     steps:
@@ -55,7 +55,11 @@ jobs:
       - name: Initialization Values
         run: |
           WRT_TARGET=$(grep -m 1 -oP '^CONFIG_TARGET_\K[\w]+(?=\=y)' "Config/$WRT_CONFIG.txt")
-          WRT_SUBTARGET=$(grep -m 1 -oP "^CONFIG_TARGET_${WRT_TARGET}_\K[\w]+(?=\=y)" "Config/$WRT_CONFIG.txt")
+          if [[ "$WRT_CONFIG" == "Super-Gateway-S20P" ]]; then
+            WRT_SUBTARGET="filogic"
+          else
+            WRT_SUBTARGET=$(grep -m 1 -oP "^CONFIG_TARGET_${WRT_TARGET}_\K[\w]+(?=\=y)" "Config/$WRT_CONFIG.txt")
+          fi
           WRT_DATE=$(date +"%y.%m.%d-%H.%M.%S")
           WRT_CACHE_PREFIX="wrt-${WRT_SOURCE}-${WRT_BRANCH}-${WRT_TARGET}-${WRT_SUBTARGET}"
 
@@ -118,20 +122,18 @@ jobs:
 
           UPSTREAM_CONFIG="./defconfig/mt7986-ax6000.config"
           if [ ! -f "$UPSTREAM_CONFIG" ]; then
-            echo "Upstream AX6000 defconfig not found: $UPSTREAM_CONFIG"
+            echo "Upstream MT7986 defconfig not found: $UPSTREAM_CONFIG"
             exit 1
           fi
 
           # 继承当前所选上游自己的 MT7986 闭源 Wi-Fi / WED / WARP 配置。
           cp "$UPSTREAM_CONFIG" .config
 
-          # 上游 defconfig 默认包含多个 MT7986 设备；移除设备选择后由本仓库短配置接管。
+          # 上游 defconfig 可能预选多个设备 profile；清除所有设备选择，由本仓库设备配置接管。
           sed -i -E \
             -e '/^CONFIG_TARGET_MULTI_PROFILE=/d' \
             -e '/^# CONFIG_TARGET_MULTI_PROFILE is not set/d' \
-            -e '/^CONFIG_TARGET_DEVICE_mediatek_mt7986_DEVICE_/d' \
-            -e '/^CONFIG_TARGET_DEVICE_PACKAGES_mediatek_mt7986_DEVICE_/d' \
-            -e '/^CONFIG_TARGET_mediatek_mt7986_DEVICE_/d' \
+            -e '/^CONFIG_TARGET_.*_DEVICE_/d' \
             .config
 
           cat "$GITHUB_WORKSPACE/Config/$WRT_CONFIG.txt" >> .config
@@ -204,15 +206,15 @@ jobs:
       - name: Upload Firmware Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Redmi-AX6000-${{ env.WRT_SOURCE }}-${{ env.WRT_DATE }}
+          name: ${{ env.WRT_CONFIG }}-${{ env.WRT_SOURCE }}-${{ env.WRT_DATE }}
           path: ./wrt/upload/*
           if-no-files-found: error
 
       - name: Release Firmware
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: Redmi-AX6000-${{ env.WRT_SOURCE }}-${{ env.WRT_DATE }}
-          name: Redmi AX6000 - ${{ env.WRT_SOURCE }} - ${{ env.WRT_DATE }}
+          tag_name: ${{ env.WRT_CONFIG }}-${{ env.WRT_SOURCE }}-${{ env.WRT_DATE }}
+          name: ${{ env.WRT_CONFIG }} - ${{ env.WRT_SOURCE }} - ${{ env.WRT_DATE }}
           files: ./wrt/upload/*
           body: |
             源码：${{ env.WRT_REPO }}

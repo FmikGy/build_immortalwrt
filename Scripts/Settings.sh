@@ -1,12 +1,11 @@
 #!/bin/bash
 set -e
 
-# 红米 AX6000 编译设置扩展入口。
-# WRT-CORE 会先加载所选上游的 defconfig/mt7986-ax6000.config，
-# 再依次叠加 Config/Redmi-AX6000.txt、GENERAL.txt、PRIVATE.txt。
+# MT7986 设备编译设置扩展入口。
+# AX6000 与 S20P 均继承所选上游的 defconfig/mt7986-ax6000.config，
+# 再依次叠加各自设备配置、GENERAL.txt 与 PRIVATE.txt。
 
-# OpenSSH 8.4 / openwrt-21.02：首启时直接修改 sshd_config，
-# 允许 root 登录并开启密码认证，避免依赖 sshd_config.d Include 支持。
+# OpenSSH：首启时直接修改 sshd_config，允许 root 登录并开启密码认证。
 mkdir -p ./package/base-files/files/etc/uci-defaults
 cat > ./package/base-files/files/etc/uci-defaults/99-openssh-root <<'EOF'
 #!/bin/sh
@@ -29,6 +28,19 @@ fi
 exit 0
 EOF
 chmod +x ./package/base-files/files/etc/uci-defaults/99-openssh-root
+
+# S20P：首启时将 LuCI 默认语言设置为简体中文（翻译包在设备配置中选择）。
+if [[ "${WRT_CONFIG:-}" == "Super-Gateway-S20P" ]]; then
+    cat > ./package/base-files/files/etc/uci-defaults/99-luci-language-zh-cn <<'EOF'
+#!/bin/sh
+
+uci -q set luci.main.lang='zh_cn'
+uci -q commit luci
+
+exit 0
+EOF
+    chmod +x ./package/base-files/files/etc/uci-defaults/99-luci-language-zh-cn
+fi
 
 # opkg：首启后统一切换为北京大学 ImmortalWrt 镜像。
 # 同时兼容上游默认 downloads.immortalwrt.org 与其首次启动后使用的 vsean 镜像。

@@ -1,52 +1,87 @@
-# Redmi AX6000 ImmortalWrt CI
+# ImmortalWrt CI：Redmi AX6000 + Super Gateway S20P
 
-用于红米 AX6000（MT7986）闭源驱动 ImmortalWrt 固件的 GitHub Actions 云编译。
+用于 Redmi AX6000（MT7986）与 Super Gateway S20P（MT7986A）的 ImmortalWrt GitHub Actions 云编译。
 
 ## 上游源码
 
 当前支持在 Actions 中选择：
 
-- [`padavanonly/immortalwrt-mt798x`](https://github.com/padavanonly/immortalwrt-mt798x)，分支 `openwrt-21.02`
-- [`hanwckf/immortalwrt-mt798x`](https://github.com/hanwckf/immortalwrt-mt798x)，分支 `openwrt-21.02`
-- [`FmikGy/immortalwrt-mt798x-trafficstatus`](https://github.com/FmikGy/immortalwrt-mt798x-trafficstatus)，分支 `openwrt-21.02`
-- `all`：同时编译以上三个上游
+- [`padavanonly/immortalwrt-mt798x`](https://github.com/padavanonly/immortalwrt-mt798x)，分支 `openwrt-21.02`（Redmi AX6000）
+- [`hanwckf/immortalwrt-mt798x`](https://github.com/hanwckf/immortalwrt-mt798x)，分支 `openwrt-21.02`（Redmi AX6000）
+- [`FmikGy/immortalwrt-mt798x-trafficstatus`](https://github.com/FmikGy/immortalwrt-mt798x-trafficstatus)，分支 `openwrt-21.02`（Redmi AX6000）
+- [`padavanonly/immortalwrt-mt798x-6.6`](https://github.com/padavanonly/immortalwrt-mt798x-6.6)，分支 `openwrt-24.10-6.6`（Super Gateway S20P）
+- `all`：同时编译以上三个 AX6000 上游与一个 S20P 上游
 
-编译时会先读取当前所选上游自己的 `defconfig/mt7986-ax6000.config`，继承该上游对应的 MT7986 闭源 Wi-Fi、WED、WARP、HNAT 等配置，再叠加本仓库的精简配置。因此三个上游可以共用同一套本地配置，同时保留各自驱动、固件与功能差异。
+AX6000 与 S20P 编译都会先读取所选上游的 `defconfig/mt7986-ax6000.config`，继承相应的 MT7986 闭源 Wi-Fi、WED、WARP、HNAT 等配置，再清除上游预选设备并叠加本仓库对应的设备配置。S20P 使用独立的 `openwrt-24.10-6.6` 源码分支，不会套用 AX6000 的设备 profile。
 
-选择 `all` 时三个上游分别在独立 GitHub Actions Job 中构建。每个 Job 都使用自己的源码、`mt7986-ax6000.config`、缓存、Artifact 与 Release，不会互相覆盖。
+选择 `all` 时四个构建任务分别在独立 GitHub Actions Job 中运行，各自使用独立源码、缓存、Artifact 与 Release，不会互相覆盖。
 
 ## 固件布局
 
-每个上游都会同时编译：
+Redmi AX6000 上游同时编译：
 
 - `xiaomi_redmi-router-ax6000`：普通布局
 - `xiaomi_redmi-router-ax6000-stock`：stock 原厂分区布局
 
-上游当前只为普通布局定义 `factory.bin`；stock 布局生成对应的 `sysupgrade.bin`。不同布局的固件不要混用。
+S20P 单独编译：
 
-## 私人插件
+- `supergateway_s20p`：Super Gateway S20P，生成该设备对应的 sysupgrade 固件
 
-仅额外加入：
+不同设备、不同分区布局的固件不要混用。刷写前请核对设备型号、U-Boot 与分区布局。
+
+## LuCI 插件与主题
+
+所有设备继续加入：
 
 - `luci-app-openclash`
 
 OpenClash 源码来自 [`vernesong/OpenClash`](https://github.com/vernesong/OpenClash) 的 `dev` 分支。
 
-## 系统与管理组件
+S20P 额外加入：
 
-三个上游统一加入以下系统管理配置：
-
-- 使用 `openssh-server` 替代 Dropbear
-- 安装 `openssh-keygen`
-- 安装 `openssh-sftp-server`
-- 禁用 `dropbear`
-- 允许 root 通过 OpenSSH 登录
-- 开启 OpenSSH 密码认证
-- `uhttpd` / `uhttpd-mod-ubus` / `luci-app-uhttpd`
-- `ttyd` / `luci-app-ttyd`
+- `luci-app-aurora-config`
+- `luci-theme-aurora`
 - `luci-app-ddns`
+- `luci-app-diskman`
+- `luci-app-dockerman`
+- `luci-app-filebrowser-go`
+- `luci-app-firewall`
+- `luci-app-package-manager`
+- `luci-app-samba4`
+- `luci-app-smartdns`
+- `luci-app-ttyd`
+- `luci-app-uhttpd`
+- `luci-app-upnp`
+- `luci-app-vsftpd`
 
-OpenSSH 的 root 密码登录要求设备上的 root 已设置非空密码。
+Aurora 两个软件包分别来自 [`eamonxg/luci-app-aurora-config`](https://github.com/eamonxg/luci-app-aurora-config) 与 [`eamonxg/luci-theme-aurora`](https://github.com/eamonxg/luci-theme-aurora) 的 `master` 分支。它们只在 S20P 构建时克隆，不会改变现有 AX6000 固件的软件包集合。
+
+S20P 默认 LuCI 语言设为简体中文，并选择 Aurora 主题；各个已提供简体中文翻译的 LuCI 应用也会一并安装翻译包。
+
+## S20P USB 与存储支持
+
+S20P 上游设备定义已经启用 USB 3.0，并包含 eMMC、NVMe 与基础文件系统支持。本仓库在此基础上额外选择常用 USB 外设驱动：
+
+- USB 存储：USB Mass Storage、UAS
+- 文件系统：ext4、FAT/VFAT、exFAT、NTFS3、Btrfs、F2FS
+- USB 网卡 / 网络共享：CDC Ethernet、CDC-NCM、RNDIS、QMI、MBIM、iPhone tethering、ASIX、RTL8152/8153/8156、AQC111
+- USB 蜂窝 modem / 串口：Option、WWAN、Qualcomm、Sierra Wireless、CH341、FTDI、CP210x
+- 存储工具：block-mount、usbutils、parted、smartmontools、e2fsprogs、dosfstools
+
+实际可用性仍取决于 USB 设备芯片、USB 线材、供电与驱动支持；驱动预装不代表每一种外设都经过实机验证。
+
+## 系统与 SSH
+
+所有构建统一使用 OpenSSH 替代 Dropbear：
+
+- 安装 `openssh-server`、`openssh-keygen`、`openssh-sftp-server`
+- 禁用 `dropbear`
+- OpenSSH 配置允许 root 登录
+- 开启 SSH 密码认证
+
+同时保留 `uhttpd` / `uhttpd-mod-ubus` / `luci-app-uhttpd`、`ttyd` / `luci-app-ttyd` 与 `luci-app-ddns`。
+
+**注意：** OpenSSH 的 root 密码登录要求设备上的 root 已设置非空密码。请首次登录后立即设置强密码；不要将 SSH 密码登录直接暴露到公网。
 
 ## opkg 软件源
 
@@ -63,20 +98,25 @@ OpenSSH 的 root 密码登录要求设备上的 root 已设置非空密码。
 
 ## 使用
 
-进入 `Actions -> MTK-ALL -> Run workflow`，选择上游源码后运行即可。需要调试时可开启 SSH。
+进入 `Actions -> MTK-ALL -> Run workflow`：
+
+- 选择 `padavanonly`、`hanwckf` 或 `trafficstatus` 编译 Redmi AX6000
+- 选择 `s20p` 编译 Super Gateway S20P
+- 选择 `all` 编译全部四个目标
+
+需要调试时可开启 SSH。
 
 ## 配置结构
 
-- `Config/Redmi-AX6000.txt`：保存 MT7986 与 Redmi AX6000 双布局设备选择
-- `Config/GENERAL.txt`：三个上游共用的构建配置，包括 OpenSSH、uHTTPd、TTYD、DDNS 等
-- `Config/PRIVATE.txt`：私人插件选择，目前仅 OpenClash
-- `Scripts/Packages.sh`：第三方软件包扩展，目前负责加入 OpenClash
+- `Config/Redmi-AX6000.txt`：Redmi AX6000 双布局设备选择
+- `Config/Super-Gateway-S20P.txt`：Super Gateway S20P / Filogic 设备、LuCI 插件、简体中文与 USB 驱动配置
+- `Config/GENERAL.txt`：通用构建配置，包括 OpenSSH、uHTTPd、TTYD、DDNS 等
+- `Config/PRIVATE.txt`：通用私人插件选择，目前为 OpenClash
+- `Scripts/Packages.sh`：加入 OpenClash；仅 S20P 构建额外克隆 Aurora app 与 theme
 - `Scripts/Handles.sh`：源码修正扩展
-- `Scripts/Settings.sh`：系统设置扩展，包括 OpenSSH root 登录与 opkg 北大镜像切换
-- `.github/workflows/MTK-ALL.yml`：编译入口与上游选择
+- `Scripts/Settings.sh`：OpenSSH root 登录、S20P 简体中文默认语言与 opkg 北大镜像设置
+- `.github/workflows/MTK-ALL.yml`：编译入口与设备 / 上游选择
 - `.github/workflows/WRT-CORE.yml`：公共编译核心
-- `.github/workflows/Auto-Clean.yml`：旧 Release / workflow 清理
-- `.github/workflows/Cache-Clean.yml`：构建缓存清理
 
 最终完整 `.config` 会在每次编译后随固件一起上传，Release 页面同时显示实际进入固件的 LuCI 插件与主题列表。
 

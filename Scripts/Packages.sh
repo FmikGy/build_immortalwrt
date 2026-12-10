@@ -1,8 +1,8 @@
 #!/bin/bash
 set -e
 
-# 红米 AX6000 软件包扩展入口。
-# 私人插件仅加入 OpenClash。
+# MT7986 设备软件包扩展入口。
+# OpenClash 对所有现有构建保留；Aurora 仅加入 Super Gateway S20P。
 
 UPDATE_PACKAGE() {
     local PKG_NAME="$1"
@@ -23,3 +23,8 @@ UPDATE_PACKAGE() {
 }
 
 UPDATE_PACKAGE "openclash" "vernesong/OpenClash" "dev" "pkg"
+
+if [[ "${WRT_CONFIG:-}" == "Super-Gateway-S20P" ]]; then
+    UPDATE_PACKAGE "luci-app-aurora-config" "eamonxg/luci-app-aurora-config" "master" ""
+    UPDATE_PACKAGE "luci-theme-aurora" "eamonxg/luci-theme-aurora" "master" ""
+fi
