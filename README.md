@@ -90,6 +90,19 @@ S20P 上游设备定义已经启用 USB 3.0，并包含 eMMC、NVMe 与基础文
 
 **注意：** OpenSSH 的 root 密码登录要求设备上的 root 已设置非空密码。请首次登录后立即设置强密码；不要将 SSH 密码登录直接暴露到公网。
 
+## M.2 PCIe NVMe SSD
+
+S20P 上游 `supergateway_s20-common` 设备 profile 已包含 `kmod-nvme`，设备树也启用了 PCIe 控制器。S20P 固件显式选择 `kmod-nvme` 并增加 `nvme-cli` 用户空间工具；其依赖的 `libnvme` / `libjson-c` 由软件包依赖自动带入。
+
+常用命令：
+```sh
+nvme list
+nvme id-ctrl /dev/nvme0
+nvme smart-log /dev/nvme0
+```
+
+NVMe 分区可通过现有的 `parted` 管理，文件系统和挂载由已有的 ext4 / F2FS / FAT / NTFS3 / Btrfs 驱动及 `block-mount` 处理。注意：NVMe 驱动只能支持 PCIe/NVMe 模式的 M.2 SSD；若安装的是 SATA 协议 M.2 SSD，则需要 SATA/AHCI 控制器支持，不能由 `kmod-nvme` 驱动。
+
 ## MMC / eMMC / SD 卡管理
 
 S20P 加入 ImmortalWrt 24.10 feed 中的 `mmc-utils`，安装命令为 `/sbin/mmc`。它是 MMC 子系统的用户空间管理工具，不是 LuCI 图形插件；用于读取 eMMC EXT_CSD 信息、查看设备能力，以及执行受支持的 MMC/SD 管理操作。S20P 设备配置已由上游提供 MMC 内核支持。
@@ -138,7 +151,7 @@ CoreMark 上游包带有一次性首启任务：首次启动会安排在凌晨 4
 ## 配置结构
 
 - `Config/Redmi-AX6000.txt`：Redmi AX6000 双布局设备选择
-- `Config/Super-Gateway-S20P.txt`：Super Gateway S20P / Filogic 设备、LuCI 插件、UA3F、WireGuard、Bash、iperf3、CoreMark、mmc-utils、简体中文与 USB 驱动配置
+- `Config/Super-Gateway-S20P.txt`：Super Gateway S20P / Filogic 设备、LuCI 插件、UA3F、WireGuard、Bash、iperf3、CoreMark、mmc-utils、NVMe、简体中文与 USB 驱动配置
 - `Config/GENERAL.txt`：通用构建配置，包括 OpenSSH、uHTTPd、TTYD、DDNS 等
 - `Config/PRIVATE.txt`：通用私人插件选择，目前为 OpenClash
 - `Scripts/Packages.sh`：每次构建拉取最新 OpenClash dev；S20P 额外克隆 UA3F v3.7.0 与 Aurora app/theme

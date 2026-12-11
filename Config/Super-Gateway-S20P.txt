@@ -78,6 +78,13 @@ CONFIG_COREMARK_ENABLE_MULTITHREADING=y
 CONFIG_COREMARK_NUMBER_OF_THREADS=4
 
 # =========================
+# M.2 PCIe NVMe SSD
+# S20P 上游设备 profile 已带 kmod-nvme；这里显式选择并由 CI 检查。
+CONFIG_PACKAGE_kmod-nvme=y
+# NVMe 用户空间管理工具：nvme list / smart-log / id-ctrl 等。
+CONFIG_PACKAGE_nvme-cli=y
+
+# =========================
 # USB 存储 / 文件系统
 # S20P profile 自带 kmod-usb3、kmod-mmc、kmod-nvme、
 # kmod-fs-f2fs、kmod-fs-ext4、kmod-fs-vfat 等基础组件。
