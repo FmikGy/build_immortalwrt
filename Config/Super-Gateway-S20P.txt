@@ -1,0 +1,143 @@
+# =========================
+# Super Gateway S20P / MT7986A / Filogic
+# Upstream: padavanonly/immortalwrt-mt798x-6.6
+# Branch: openwrt-24.10-6.6
+# =========================
+
+# 设备平台与 profile
+CONFIG_TARGET_mediatek=y
+CONFIG_TARGET_mediatek_mt7986=y
+CONFIG_TARGET_MULTI_PROFILE=y
+CONFIG_TARGET_PER_DEVICE_ROOTFS=y
+CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_supergateway_s20p=y
+CONFIG_TARGET_DEVICE_PACKAGES_mediatek_filogic_DEVICE_supergateway_s20p=""
+
+# =========================
+# LuCI 应用与 Aurora 主题
+# =========================
+CONFIG_PACKAGE_luci-app-aurora-config=y
+CONFIG_PACKAGE_luci-theme-aurora=y
+CONFIG_PACKAGE_luci-app-diskman=y
+CONFIG_PACKAGE_luci-app-dockerman=y
+CONFIG_PACKAGE_luci-app-filebrowser-go=y
+CONFIG_PACKAGE_luci-app-firewall=y
+CONFIG_PACKAGE_luci-app-package-manager=y
+CONFIG_PACKAGE_luci-app-samba4=y
+CONFIG_PACKAGE_luci-app-smartdns=y
+CONFIG_PACKAGE_luci-app-upnp=y
+CONFIG_PACKAGE_luci-app-vsftpd=y
+
+# =========================
+# UA3F / WireGuard
+# =========================
+# UA3F 官方包包含 LuCI 管理页面与简体中文翻译，包名为 ua3f。
+CONFIG_PACKAGE_ua3f=y
+# UA3F 在 nftables 防火墙下使用的队列 / TPROXY 内核模块。
+CONFIG_PACKAGE_kmod-nft-queue=y
+CONFIG_PACKAGE_kmod-nft-tproxy=y
+
+# WireGuard 内核模块、用户态工具与 LuCI 网络协议支持。
+CONFIG_PACKAGE_kmod-wireguard=y
+CONFIG_PACKAGE_wireguard-tools=y
+CONFIG_PACKAGE_luci-proto-wireguard=y
+
+# =========================
+# LuCI 简体中文翻译
+# =========================
+CONFIG_PACKAGE_luci-i18n-base-zh-cn=y
+CONFIG_PACKAGE_luci-i18n-aurora-config-zh-cn=y
+CONFIG_PACKAGE_luci-i18n-ddns-zh-cn=y
+CONFIG_PACKAGE_luci-i18n-diskman-zh-cn=y
+CONFIG_PACKAGE_luci-i18n-dockerman-zh-cn=y
+CONFIG_PACKAGE_luci-i18n-filebrowser-go-zh-cn=y
+CONFIG_PACKAGE_luci-i18n-firewall-zh-cn=y
+CONFIG_PACKAGE_luci-i18n-package-manager-zh-cn=y
+CONFIG_PACKAGE_luci-i18n-samba4-zh-cn=y
+CONFIG_PACKAGE_luci-i18n-smartdns-zh-cn=y
+CONFIG_PACKAGE_luci-i18n-ttyd-zh-cn=y
+CONFIG_PACKAGE_luci-i18n-uhttpd-zh-cn=y
+CONFIG_PACKAGE_luci-i18n-upnp-zh-cn=y
+CONFIG_PACKAGE_luci-i18n-vsftpd-zh-cn=y
+
+# =========================
+# Shell / 网络与 CPU 性能测试
+# =========================
+# GNU Bash：仅作为 root 的交互登录 Shell；/bin/sh 仍由 BusyBox ash 提供。
+CONFIG_PACKAGE_bash=y
+
+# iperf3 标准版（不启用 SSL 认证变体）。
+CONFIG_PACKAGE_iperf3=y
+
+# mmc-utils：MMC/eMMC/SD 卡用户空间管理工具，安装 /sbin/mmc。
+CONFIG_PACKAGE_mmc-utils=y
+
+# CoreMark：MT7986A 四核 CPU，按四线程构建。
+CONFIG_PACKAGE_coremark=y
+CONFIG_COREMARK_OPTIMIZE_O3=y
+CONFIG_COREMARK_ENABLE_MULTITHREADING=y
+CONFIG_COREMARK_NUMBER_OF_THREADS=4
+
+# =========================
+# M.2 PCIe NVMe SSD
+# S20P 上游设备 profile 已带 kmod-nvme；这里显式选择并由 CI 检查。
+CONFIG_PACKAGE_kmod-nvme=y
+# NVMe 用户空间管理工具：nvme list / smart-log / id-ctrl 等。
+CONFIG_PACKAGE_nvme-cli=y
+
+# =========================
+# USB 存储 / 文件系统
+# S20P profile 自带 kmod-usb3、kmod-mmc、kmod-nvme、
+# kmod-fs-f2fs、kmod-fs-ext4、kmod-fs-vfat 等基础组件。
+# =========================
+CONFIG_PACKAGE_kmod-usb2=y
+CONFIG_PACKAGE_kmod-usb3=y
+CONFIG_PACKAGE_kmod-usb-storage=y
+CONFIG_PACKAGE_kmod-usb-storage-uas=y
+CONFIG_PACKAGE_block-mount=y
+CONFIG_PACKAGE_usbutils=y
+CONFIG_PACKAGE_kmod-fs-ext4=y
+CONFIG_PACKAGE_kmod-fs-vfat=y
+CONFIG_PACKAGE_kmod-fs-exfat=y
+CONFIG_PACKAGE_kmod-fs-ntfs3=y
+CONFIG_PACKAGE_kmod-fs-btrfs=y
+CONFIG_PACKAGE_kmod-nls-cp437=y
+CONFIG_PACKAGE_kmod-nls-cp936=y
+CONFIG_PACKAGE_kmod-nls-iso8859-1=y
+CONFIG_PACKAGE_kmod-nls-utf8=y
+CONFIG_PACKAGE_e2fsprogs=y
+CONFIG_PACKAGE_dosfstools=y
+CONFIG_PACKAGE_parted=y
+CONFIG_PACKAGE_smartmontools=y
+
+# =========================
+# USB 网卡 / 手机网络共享 / 蜂窝 modem
+# =========================
+CONFIG_PACKAGE_kmod-usb-net=y
+CONFIG_PACKAGE_kmod-usb-net-cdc-ether=y
+CONFIG_PACKAGE_kmod-usb-net-cdc-ncm=y
+CONFIG_PACKAGE_kmod-usb-net-rndis=y
+CONFIG_PACKAGE_kmod-usb-net-cdc-mbim=y
+CONFIG_PACKAGE_kmod-usb-net-qmi-wwan=y
+CONFIG_PACKAGE_kmod-usb-net-ipheth=y
+CONFIG_PACKAGE_kmod-usb-net-asix=y
+CONFIG_PACKAGE_kmod-usb-net-asix-ax88179=y
+CONFIG_PACKAGE_kmod-usb-net-rtl8152=y
+CONFIG_PACKAGE_kmod-usb-net-aqc111=y
+
+# USB 4G/5G modem 与 USB 转串口常见驱动
+CONFIG_PACKAGE_kmod-usb-serial=y
+CONFIG_PACKAGE_kmod-usb-serial-option=y
+CONFIG_PACKAGE_kmod-usb-serial-wwan=y
+CONFIG_PACKAGE_kmod-usb-serial-qualcomm=y
+CONFIG_PACKAGE_kmod-usb-serial-sierrawireless=y
+CONFIG_PACKAGE_kmod-usb-serial-ch341=y
+CONFIG_PACKAGE_kmod-usb-serial-ftdi=y
+CONFIG_PACKAGE_kmod-usb-serial-cp210x=y
+
+# 以下由共享配置提供：
+# GENERAL.txt：luci-app-ddns、luci-app-ttyd、luci-app-uhttpd 与 OpenSSH
+# PRIVATE.txt：luci-app-openclash
+
+# Mihomo is downloaded from MetaCubeX Latest Release by CI.
+# Disable OpenClash's older built-in core download.
+# CONFIG_LUCI_APP_OPENCLASH_INCLUDE_CORE is not set

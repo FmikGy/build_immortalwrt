@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       WRT_SOURCE:
-        description: '选择 AX6000 上游源码'
+        description: '选择编译目标 / 上游源码'
         required: true
         default: 'padavanonly'
         type: choice
@@ -12,6 +12,7 @@ on:
           - padavanonly
           - hanwckf
           - trafficstatus
+          - s20p
           - all
       WRT_SSH:
         description: '编译前开启 SSH 调试'
@@ -54,5 +55,16 @@ jobs:
       WRT_SOURCE: trafficstatus
       WRT_REPO: https://github.com/FmikGy/immortalwrt-mt798x-trafficstatus.git
       WRT_BRANCH: openwrt-21.02
+      WRT_SSH: ${{ inputs.WRT_SSH }}
+    secrets: inherit
+
+  s20p:
+    if: ${{ inputs.WRT_SOURCE == 's20p' || inputs.WRT_SOURCE == 'all' }}
+    uses: ./.github/workflows/WRT-CORE.yml
+    with:
+      WRT_CONFIG: Super-Gateway-S20P
+      WRT_SOURCE: padavanonly-6.6
+      WRT_REPO: https://github.com/padavanonly/immortalwrt-mt798x-6.6
+      WRT_BRANCH: openwrt-24.10-6.6
       WRT_SSH: ${{ inputs.WRT_SSH }}
     secrets: inherit

@@ -32,8 +32,8 @@ env:
 
 jobs:
   core:
-    name: Redmi-AX6000-${{ inputs.WRT_SOURCE }}
-    runs-on: ubuntu-latest
+    name: ${{ inputs.WRT_CONFIG }}-${{ inputs.WRT_SOURCE }}
+    runs-on: ubuntu-22.04
 
     steps:
       - name: Checkout Projects
@@ -43,11 +43,23 @@ jobs:
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
-          sudo -E apt-get -qq update
-          sudo -E apt-get -qq install dos2unix
-          sudo bash -c 'bash <(curl -sL https://build-scripts.immortalwrt.org/init_build_environment.sh)'
-          sudo timedatectl set-timezone Asia/Shanghai
+          # Pin the runner to Ubuntu 22.04. The upstream init_build_environment.sh
+          # currently rejects newer hosted images (Ubuntu 26.04), so install the
+          # documented ImmortalWrt build dependencies directly instead.
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential \
+            bzip2 ccache clang cmake cpio curl device-tree-compiler dos2unix ecj fastjar flex \
+            gawk gettext gcc-multilib g++-multilib git gnutls-dev gperf haveged help2man \
+            intltool lib32gcc-s1 libc6-dev-i386 libelf-dev libfuse-dev libglib2.0-dev \
+            libgmp3-dev libltdl-dev libmpc-dev libmpfr-dev libncurses-dev libpython3-dev \
+            libreadline-dev libssl-dev libtool libyaml-dev libz-dev lld llvm lrzsz mkisofs \
+            msmtp nano ninja-build p7zip p7zip-full patch pkgconf python3 python3-pip \
+            python3-ply python3-docutils python3-pyelftools qemu-utils re2c rsync scons \
+            squashfs-tools subversion swig texinfo uglifyjs upx-ucl unzip vim wget xmlto \
+            xxd zlib1g-dev zstd
 
+          sudo timedatectl set-timezone Asia/Shanghai
           sudo mkdir -p /mnt/build_wrt
           sudo chown "$USER:$USER" /mnt/build_wrt
           ln -s /mnt/build_wrt "$GITHUB_WORKSPACE/wrt"
@@ -55,7 +67,11 @@ jobs:
       - name: Initialization Values
         run: |
           WRT_TARGET=$(grep -m 1 -oP '^CONFIG_TARGET_\K[\w]+(?=\=y)' "Config/$WRT_CONFIG.txt")
-          WRT_SUBTARGET=$(grep -m 1 -oP "^CONFIG_TARGET_${WRT_TARGET}_\K[\w]+(?=\=y)" "Config/$WRT_CONFIG.txt")
+          if [[ "$WRT_CONFIG" == "Super-Gateway-S20P" ]]; then
+            WRT_SUBTARGET="filogic"
+          else
+            WRT_SUBTARGET=$(grep -m 1 -oP "^CONFIG_TARGET_${WRT_TARGET}_\K[\w]+(?=\=y)" "Config/$WRT_CONFIG.txt")
+          fi
           WRT_DATE=$(date +"%y.%m.%d-%H.%M.%S")
           WRT_CACHE_PREFIX="wrt-${WRT_SOURCE}-${WRT_BRANCH}-${WRT_TARGET}-${WRT_SUBTARGET}"
 
@@ -118,20 +134,18 @@ jobs:
 
           UPSTREAM_CONFIG="./defconfig/mt7986-ax6000.config"
           if [ ! -f "$UPSTREAM_CONFIG" ]; then
-            echo "Upstream AX6000 defconfig not found: $UPSTREAM_CONFIG"
+            echo "Upstream MT7986 defconfig not found: $UPSTREAM_CONFIG"
             exit 1
           fi
 
           # 继承当前所选上游自己的 MT7986 闭源 Wi-Fi / WED / WARP 配置。
           cp "$UPSTREAM_CONFIG" .config
 
-          # 上游 defconfig 默认包含多个 MT7986 设备；移除设备选择后由本仓库短配置接管。
+          # 上游 defconfig 可能预选多个设备 profile；清除所有设备选择，由本仓库设备配置接管。
           sed -i -E \
             -e '/^CONFIG_TARGET_MULTI_PROFILE=/d' \
             -e '/^# CONFIG_TARGET_MULTI_PROFILE is not set/d' \
-            -e '/^CONFIG_TARGET_DEVICE_mediatek_mt7986_DEVICE_/d' \
-            -e '/^CONFIG_TARGET_DEVICE_PACKAGES_mediatek_mt7986_DEVICE_/d' \
-            -e '/^CONFIG_TARGET_mediatek_mt7986_DEVICE_/d' \
+            -e '/^CONFIG_TARGET_.*_DEVICE_/d' \
             .config
 
           cat "$GITHUB_WORKSPACE/Config/$WRT_CONFIG.txt" >> .config
@@ -140,6 +154,27 @@ jobs:
 
           "$GITHUB_WORKSPACE/Scripts/Settings.sh"
           make defconfig
+
+          # S20P package guard: fail early if the requested interactive shell / benchmarks were dropped.
+          if [[ "$WRT_CONFIG" == "Super-Gateway-S20P" ]]; then
+            for pkg in bash iperf3 coremark mmc-utils kmod-nvme nvme-cli; do
+              grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config || {
+                echo "Required S20P package missing after make defconfig: ${pkg}"
+                exit 1
+              }
+            done
+            grep -q '^CONFIG_COREMARK_NUMBER_OF_THREADS=4$' .config || {
+              echo "CoreMark must be built for four MT7986A CPU cores"
+              exit 1
+            }
+          fi
+
+      - name: Download Latest Mihomo Core
+        if: ${{ env.WRT_CONFIG == 'Super-Gateway-S20P' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          "$GITHUB_WORKSPACE/Scripts/Download-Mihomo.sh"
 
       - name: SSH Connection
         if: ${{ inputs.WRT_SSH }}
@@ -185,7 +220,7 @@ jobs:
           echo "WRT_KVER=${WRT_KVER:-unknown}" >> "$GITHUB_ENV"
 
           WRT_LIST=$(find "$TARGET_DIR" -maxdepth 1 -type f -name '*.manifest' \
-            -exec awk '$1 ~ /^luci-(app|theme)-/ { print "- `" $1 "` — " $3 }' {} \; | sort -u)
+            -exec awk '$1 ~ /^luci-(app|theme)-/ || $1 == "ua3f" || $1 == "luci-proto-wireguard" || $1 == "bash" || $1 == "iperf3" || $1 == "coremark" || $1 == "mmc-utils" || $1 == "nvme-cli" { print "- `" $1 "` — " $3 }' {} \; | sort -u)
           if [ -z "$WRT_LIST" ]; then
             WRT_LIST='- 无'
           fi
@@ -204,15 +239,15 @@ jobs:
       - name: Upload Firmware Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Redmi-AX6000-${{ env.WRT_SOURCE }}-${{ env.WRT_DATE }}
+          name: ${{ env.WRT_CONFIG }}-${{ env.WRT_SOURCE }}-${{ env.WRT_DATE }}
           path: ./wrt/upload/*
           if-no-files-found: error
 
       - name: Release Firmware
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: Redmi-AX6000-${{ env.WRT_SOURCE }}-${{ env.WRT_DATE }}
-          name: Redmi AX6000 - ${{ env.WRT_SOURCE }} - ${{ env.WRT_DATE }}
+          tag_name: ${{ env.WRT_CONFIG }}-${{ env.WRT_SOURCE }}-${{ env.WRT_DATE }}
+          name: ${{ env.WRT_CONFIG }} - ${{ env.WRT_SOURCE }} - ${{ env.WRT_DATE }}
           files: ./wrt/upload/*
           body: |
             源码：${{ env.WRT_REPO }}
@@ -222,6 +257,9 @@ jobs:
             配置：${{ env.WRT_CONFIG }}
             平台：${{ env.WRT_TARGET }}/${{ env.WRT_SUBTARGET }}
             内核：${{ env.WRT_KVER }}
+            Mihomo：${{ env.MIHOMO_VERSION }}
+            OpenClash 源码提交：${{ env.OPENCLASH_COMMIT }}
+            UA3F：${{ env.UA3F_VERSION }}（${{ env.UA3F_COMMIT }}）
 
-            LuCI 插件 / 主题：
+            LuCI 插件 / 主题与网络组件：
             ${{ env.WRT_LIST }}
