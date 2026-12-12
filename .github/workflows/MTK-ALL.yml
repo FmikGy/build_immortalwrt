@@ -11,7 +11,6 @@ on:
         options:
           - padavanonly
           - hanwckf
-          - trafficstatus
           - all
       WRT_SSH:
         description: '编译前开启 SSH 调试'
@@ -42,17 +41,6 @@ jobs:
       WRT_CONFIG: Redmi-AX6000
       WRT_SOURCE: hanwckf
       WRT_REPO: https://github.com/hanwckf/immortalwrt-mt798x
-      WRT_BRANCH: openwrt-21.02
-      WRT_SSH: ${{ inputs.WRT_SSH }}
-    secrets: inherit
-
-  trafficstatus:
-    if: ${{ inputs.WRT_SOURCE == 'trafficstatus' || inputs.WRT_SOURCE == 'all' }}
-    uses: ./.github/workflows/WRT-CORE.yml
-    with:
-      WRT_CONFIG: Redmi-AX6000
-      WRT_SOURCE: trafficstatus
-      WRT_REPO: https://github.com/FmikGy/immortalwrt-mt798x-trafficstatus.git
       WRT_BRANCH: openwrt-21.02
       WRT_SSH: ${{ inputs.WRT_SSH }}
     secrets: inherit
