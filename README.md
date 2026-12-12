@@ -8,13 +8,12 @@
 
 - [`padavanonly/immortalwrt-mt798x`](https://github.com/padavanonly/immortalwrt-mt798x)，分支 `openwrt-21.02`（Redmi AX6000）
 - [`hanwckf/immortalwrt-mt798x`](https://github.com/hanwckf/immortalwrt-mt798x)，分支 `openwrt-21.02`（Redmi AX6000）
-- [`FmikGy/immortalwrt-mt798x-trafficstatus`](https://github.com/FmikGy/immortalwrt-mt798x-trafficstatus)，分支 `openwrt-21.02`（Redmi AX6000）
 - [`padavanonly/immortalwrt-mt798x-6.6`](https://github.com/padavanonly/immortalwrt-mt798x-6.6)，分支 `openwrt-24.10-6.6`（Super Gateway S20P）
-- `all`：同时编译以上三个 AX6000 上游与一个 S20P 上游
+- `all`：同时编译以上两个 AX6000 上游与一个 S20P 上游
 
 AX6000 与 S20P 编译都会先读取所选上游的 `defconfig/mt7986-ax6000.config`，继承相应的 MT7986 闭源 Wi-Fi、WED、WARP、HNAT 等配置，再清除上游预选设备并叠加本仓库对应的设备配置。S20P 使用独立的 `openwrt-24.10-6.6` 源码分支，不会套用 AX6000 的设备 profile。
 
-选择 `all` 时四个构建任务分别在独立 GitHub Actions Job 中运行，各自使用独立源码、缓存、Artifact 与 Release，不会互相覆盖。
+选择 `all` 时三个构建任务分别在独立 GitHub Actions Job 中运行，各自使用独立源码、缓存、Artifact 与 Release，不会互相覆盖。
 
 ## 固件布局
 
@@ -142,9 +141,9 @@ CoreMark 上游包带有一次性首启任务：首次启动会安排在凌晨 4
 
 进入 `Actions -> MTK-ALL -> Run workflow`：
 
-- 选择 `padavanonly`、`hanwckf` 或 `trafficstatus` 编译 Redmi AX6000
+- 选择 `padavanonly` 或 `hanwckf` 编译 Redmi AX6000
 - 选择 `s20p` 编译 Super Gateway S20P
-- 选择 `all` 编译全部四个目标
+- 选择 `all` 编译全部三个目标
 
 需要调试时可开启 SSH。
 
