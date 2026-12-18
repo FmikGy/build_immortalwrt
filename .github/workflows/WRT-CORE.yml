@@ -278,6 +278,7 @@ jobs:
 
             内核版本：${{env.WRT_KVER}}
             插件列表：${{env.WRT_LIST}}
+            UA3F：${{ env.UA3F_VERSION }}（${{ env.UA3F_COMMIT }}）
 
       - name: Publish firmware and retain only the newest in this stream
         if: ${{ !inputs.WRT_TEST }}
