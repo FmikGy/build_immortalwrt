@@ -6,6 +6,9 @@ name: WRT-CORE
 
 on:
   workflow_call:
+    secrets:
+      WRT_RELEASE_TOKEN:
+        required: false
     inputs:
       WRT_CONFIG:
         required: true
@@ -64,9 +67,21 @@ jobs:
     name: ${{inputs.WRT_SOURCE}}
     # 固定 Ubuntu 24.04 (noble)：ImmortalWrt 初始化脚本尚不支持 ubuntu-latest 的更新版本
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     outputs:
       cache_prefix: ${{steps.initialize-values.outputs.cache_prefix}}
       cache_key: ${{steps.clone-code.outputs.cache_key}}
+      artifact_name: ${{ steps.release-metadata.outputs.artifact_name }}
+      build_attempt: ${{ steps.release-metadata.outputs.build_attempt }}
+      info: ${{ steps.release-metadata.outputs.info }}
+      date: ${{ steps.release-metadata.outputs.date }}
+      hash: ${{ steps.release-metadata.outputs.hash }}
+      target: ${{ steps.release-metadata.outputs.target }}
+      kver: ${{ steps.release-metadata.outputs.kver }}
+      plugins: ${{ steps.release-metadata.outputs.plugins }}
+      ua3f_version: ${{ steps.release-metadata.outputs.ua3f_version }}
+      ua3f_commit: ${{ steps.release-metadata.outputs.ua3f_commit }}
     steps:
       - name: Checkout Projects
         uses: actions/checkout@v4
@@ -250,16 +265,78 @@ jobs:
           path: ./wrt/upload/*.txt
           if-no-files-found: error
 
+      - name: Record release metadata
+        if: ${{ !inputs.WRT_TEST }}
+        id: release-metadata
+        run: |
+          set -euo pipefail
+          ARTIFACT_NAME="$WRT_CONFIG-firmware-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          {
+            printf 'artifact_name=%s\n' "${ARTIFACT_NAME:-}"
+            printf 'build_attempt=%s\n' "$GITHUB_RUN_ATTEMPT"
+            printf 'info=%s\n' "${WRT_INFO:-}"
+            printf 'date=%s\n' "${WRT_DATE:-}"
+            printf 'hash=%s\n' "${WRT_HASH:-}"
+            printf 'target=%s\n' "${WRT_TARGET:-}"
+            printf 'kver=%s\n' "${WRT_KVER:-}"
+            printf 'plugins=%s\n' "${WRT_LIST:-}"
+            printf 'ua3f_version=%s\n' "${UA3F_VERSION:-}"
+            printf 'ua3f_commit=%s\n' "${UA3F_COMMIT:-}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Save firmware as a workflow artifact
+        if: ${{ !inputs.WRT_TEST }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.release-metadata.outputs.artifact_name }}
+          path: ./wrt/upload/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    name: Publish firmware
+    needs: core
+    if: ${{ !inputs.WRT_TEST }}
+    runs-on: ubuntu-24.04
+    permissions: {}
+    env:
+      BUILD_ATTEMPT: ${{ needs.core.outputs.build_attempt }}
+      WRT_INFO: ${{ needs.core.outputs.info }}
+      WRT_DATE: ${{ needs.core.outputs.date }}
+      WRT_HASH: ${{ needs.core.outputs.hash }}
+      WRT_TARGET: ${{ needs.core.outputs.target }}
+      WRT_KVER: ${{ needs.core.outputs.kver }}
+      WRT_LIST: ${{ needs.core.outputs.plugins }}
+      UA3F_VERSION: ${{ needs.core.outputs.ua3f_version }}
+      UA3F_COMMIT: ${{ needs.core.outputs.ua3f_commit }}
+    steps:
+      - name: Check release token
+        env:
+          RELEASE_TOKEN: ${{ secrets.WRT_RELEASE_TOKEN }}
+        run: |
+          if [[ -z "$RELEASE_TOKEN" ]]; then
+            echo "::error::Configure WRT_RELEASE_TOKEN with Contents and Workflows write access for this repository. The firmware is available in this run's Artifacts."
+            exit 1
+          fi
+
+      - name: Download packaged firmware
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ needs.core.outputs.artifact_name }}
+          path: ./firmware-upload
+
       - name: Upload firmware to a draft release
         if: ${{ !inputs.WRT_TEST }}
         id: firmware-release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
-          tag_name: ${{ env.WRT_CONFIG }}-${{ env.WRT_INFO }}-${{ env.WRT_BRANCH }}-${{ env.WRT_DATE }}-${{ github.run_id }}.${{ github.run_attempt }}
+          token: ${{ secrets.WRT_RELEASE_TOKEN }}
+          tag_name: ${{ env.WRT_CONFIG }}-${{ env.WRT_INFO }}-${{ env.WRT_BRANCH }}-${{ env.WRT_DATE }}-${{ github.run_id }}.${{ env.BUILD_ATTEMPT }}
           target_commitish: ${{ github.sha }}
           draft: true
           fail_on_unmatched_files: true
-          files: ./wrt/upload/*.*
+          files: ./firmware-upload/*.*
           body: |
             源码：${{env.WRT_REPO}}
             分支：${{env.WRT_BRANCH}}
@@ -282,12 +359,13 @@ jobs:
 
       - name: Publish firmware and retain only the newest in this stream
         if: ${{ !inputs.WRT_TEST }}
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         env:
           RELEASE_ID: ${{ steps.firmware-release.outputs.id }}
           RELEASE_PREFIX: ${{ env.WRT_CONFIG }}-${{ env.WRT_INFO }}-${{ env.WRT_BRANCH }}-
-          RELEASE_TAG: ${{ env.WRT_CONFIG }}-${{ env.WRT_INFO }}-${{ env.WRT_BRANCH }}-${{ env.WRT_DATE }}-${{ github.run_id }}.${{ github.run_attempt }}
+          RELEASE_TAG: ${{ env.WRT_CONFIG }}-${{ env.WRT_INFO }}-${{ env.WRT_BRANCH }}-${{ env.WRT_DATE }}-${{ github.run_id }}.${{ env.BUILD_ATTEMPT }}
         with:
+          github-token: ${{ secrets.WRT_RELEASE_TOKEN }}
           script: |
             const { owner, repo } = context.repo;
             const scope = { owner, repo };
@@ -363,6 +441,8 @@ jobs:
 
   cache-rollover:
     name: Roll cache generations
+    permissions:
+      actions: write
     needs: core
     if: ${{ !inputs.WRT_TEST && needs.core.result == 'success' }}
     runs-on: ubuntu-latest
