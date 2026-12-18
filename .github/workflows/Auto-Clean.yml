@@ -6,19 +6,18 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   actions: write
 
 jobs:
   cleanup:
     runs-on: ubuntu-latest
     steps:
-      - name: Delete Old Releases and Workflows
+      - name: Delete Old Workflow Runs
         uses: ophub/delete-releases-workflows@main
         with:
           gh_token: ${{ secrets.GITHUB_TOKEN }}
-          delete_releases: true
-          releases_keep_latest: 5
-          delete_tags: true
+          delete_releases: false
+          delete_tags: false
           delete_workflows: true
           workflows_keep_day: 30

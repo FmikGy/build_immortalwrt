@@ -1,12 +1,11 @@
 #!/bin/bash
 set -e
 
-# 红米 AX6000 编译设置扩展入口。
-# WRT-CORE 会先加载所选上游的 defconfig/mt7986-ax6000.config，
-# 再依次叠加 Config/Redmi-AX6000.txt、GENERAL.txt、PRIVATE.txt。
+# MT7986 设备编译设置扩展入口。
+# AX6000 与 S20P 均继承所选上游的 defconfig/mt7986-ax6000.config，
+# 再依次叠加各自设备配置、GENERAL.txt 与 PRIVATE.txt。
 
-# OpenSSH 8.4 / openwrt-21.02：首启时直接修改 sshd_config，
-# 允许 root 登录并开启密码认证，避免依赖 sshd_config.d Include 支持。
+# OpenSSH：首启时直接修改 sshd_config，允许 root 登录并开启密码认证。
 mkdir -p ./package/base-files/files/etc/uci-defaults
 cat > ./package/base-files/files/etc/uci-defaults/99-openssh-root <<'EOF'
 #!/bin/sh
@@ -26,9 +25,58 @@ else
     echo 'PasswordAuthentication yes' >> "$SSHD_CONFIG"
 fi
 
+# Ensure the OpenSSH daemon starts automatically after first boot.
+[ -x /etc/init.d/sshd ] && /etc/init.d/sshd enable
+
 exit 0
 EOF
 chmod +x ./package/base-files/files/etc/uci-defaults/99-openssh-root
+
+# S20P：首启时将 LuCI 默认语言设置为简体中文（翻译包在设备配置中选择）。
+if [[ "${WRT_CONFIG:-}" == "Super-Gateway-S20P" ]]; then
+    # 仅 S20P 将 root 的交互登录 Shell 改为 GNU Bash。
+    # /bin/sh 仍保持 BusyBox ash，避免影响 OpenWrt 启动脚本。
+    # 仅 S20P 将 root 的交互登录 Shell 改为 GNU Bash。
+    # /bin/sh 仍保持 BusyBox ash，避免影响 OpenWrt 启动脚本。
+    ROOT_PASSWD_FILE="./package/base-files/files/etc/passwd"
+    if [ ! -f "$ROOT_PASSWD_FILE" ]; then
+        echo "Root passwd file not found: $ROOT_PASSWD_FILE"
+        exit 1
+    fi
+    ROOT_SHELL="$(awk -F: '$1 == "root" { print $7; exit }' "$ROOT_PASSWD_FILE")"
+    if [ "$ROOT_SHELL" = "/bin/ash" ]; then
+        awk -F: 'BEGIN { OFS = ":" } $1 == "root" { $7 = "/bin/bash" } { print }' "$ROOT_PASSWD_FILE" > "${ROOT_PASSWD_FILE}.tmp"
+        mv "${ROOT_PASSWD_FILE}.tmp" "$ROOT_PASSWD_FILE"
+    elif [ "$ROOT_SHELL" != "/bin/bash" ]; then
+        echo "Unexpected root login shell in $ROOT_PASSWD_FILE: ${ROOT_SHELL:-missing}"
+        exit 1
+    fi
+    grep -q '^root:[^:]*:0:0:root:/root:/bin/bash$' "$ROOT_PASSWD_FILE" || {
+        echo "Unable to set S20P root login shell to /bin/bash"
+        exit 1
+    }
+    # S20P：首次启动时将 LAN 默认地址设为 192.168.1.1。
+    # uci-defaults 成功执行后会被系统移除，不会在后续重启时覆盖用户修改。
+    cat > ./package/base-files/files/etc/uci-defaults/99-s20p-lan-ip <<'EOF'
+#!/bin/sh
+
+uci -q set network.lan.ipaddr='192.168.1.1'
+uci -q commit network
+
+exit 0
+EOF
+    chmod +x ./package/base-files/files/etc/uci-defaults/99-s20p-lan-ip
+
+    cat > ./package/base-files/files/etc/uci-defaults/99-luci-language-zh-cn <<'EOF'
+#!/bin/sh
+
+uci -q set luci.main.lang='zh_cn'
+uci -q commit luci
+
+exit 0
+EOF
+    chmod +x ./package/base-files/files/etc/uci-defaults/99-luci-language-zh-cn
+fi
 
 # opkg：首启后统一切换为北京大学 ImmortalWrt 镜像。
 # 同时兼容上游默认 downloads.immortalwrt.org 与其首次启动后使用的 vsean 镜像。
