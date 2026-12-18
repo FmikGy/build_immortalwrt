@@ -1,6 +1,176 @@
+# ==================================================
+# Link NN6000 V2 私人配置
+# ==================================================
+
 # =========================
-# 私人插件配置
+# 删除不需要的默认插件
 # =========================
 
+CONFIG_PACKAGE_luci-app-homeproxy=n
+CONFIG_PACKAGE_luci-app-autoreboot=n
+CONFIG_PACKAGE_luci-app-gecoosac=n
+CONFIG_PACKAGE_luci-app-mini-diskmanager=n
+CONFIG_PACKAGE_luci-app-partexp=n
+CONFIG_PACKAGE_luci-app-wolultra=n
+
+# =========================
 # OpenClash
+# =========================
+
 CONFIG_PACKAGE_luci-app-openclash=y
+
+# =========================
+# UA3F
+# =========================
+
+CONFIG_PACKAGE_ua3f=y
+
+# =========================
+# Web 服务 uHTTPd
+# =========================
+
+CONFIG_PACKAGE_uhttpd=y
+CONFIG_PACKAGE_uhttpd-mod-ubus=y
+CONFIG_PACKAGE_luci-app-uhttpd=y
+
+# =========================
+# SmartDNS
+# =========================
+
+CONFIG_PACKAGE_smartdns=y
+CONFIG_PACKAGE_luci-app-smartdns=y
+
+# =========================
+# Docker
+# =========================
+
+CONFIG_PACKAGE_luci-app-dockerman=y
+
+# =========================
+# 磁盘管理 DiskMan
+# =========================
+
+CONFIG_PACKAGE_luci-app-diskman=y
+
+# =========================
+# 文件管理 FileBrowser Go
+# =========================
+
+CONFIG_PACKAGE_luci-app-filebrowser-go=y
+CONFIG_PACKAGE_luci-i18n-filebrowser-go-zh-cn=y
+
+# =========================
+# Samba
+# =========================
+
+CONFIG_PACKAGE_luci-app-samba4=y
+
+# =========================
+# UPnP
+# =========================
+
+CONFIG_PACKAGE_luci-app-upnp=y
+
+# =========================
+# DDNS
+# =========================
+
+CONFIG_PACKAGE_luci-app-ddns=y
+
+# =========================
+# WireGuard
+# =========================
+
+CONFIG_PACKAGE_kmod-wireguard=y
+CONFIG_PACKAGE_wireguard-tools=y
+CONFIG_PACKAGE_luci-proto-wireguard=y
+
+# =========================
+# FTP 服务器 (VSFTPD)
+# =========================
+
+CONFIG_PACKAGE_vsftpd=y
+CONFIG_PACKAGE_luci-app-vsftpd=y
+
+# =========================
+# Node.js + npm
+# =========================
+
+CONFIG_PACKAGE_node=y
+CONFIG_PACKAGE_node-npm=y
+CONFIG_NODEJS_22=y
+
+# =========================
+# 网络与系统工具
+# =========================
+
+CONFIG_PACKAGE_iperf3=y
+CONFIG_PACKAGE_htop=y
+CONFIG_PACKAGE_nano=y
+
+# =========================
+# USB 核心与诊断工具
+# =========================
+
+CONFIG_PACKAGE_kmod-usb-core=y
+CONFIG_PACKAGE_kmod-usb2=y
+CONFIG_PACKAGE_kmod-usb3=y
+CONFIG_PACKAGE_usbutils=y
+
+# =========================
+# USB 存储 / U盘 / 移动硬盘
+# =========================
+
+CONFIG_PACKAGE_block-mount=y
+CONFIG_PACKAGE_kmod-usb-storage=y
+CONFIG_PACKAGE_kmod-usb-storage-uas=y
+
+# 常用磁盘文件系统
+CONFIG_PACKAGE_kmod-fs-vfat=y
+CONFIG_PACKAGE_kmod-fs-exfat=y
+CONFIG_PACKAGE_kmod-fs-ext4=y
+CONFIG_PACKAGE_kmod-fs-ntfs3=y
+
+# =========================
+# USB 网络共享 / USB 网卡
+# =========================
+
+CONFIG_PACKAGE_kmod-usb-net=y
+
+# Android / 通用 USB 网络共享
+CONFIG_PACKAGE_kmod-usb-net-rndis=y
+CONFIG_PACKAGE_kmod-usb-net-cdc-ether=y
+CONFIG_PACKAGE_kmod-usb-net-cdc-ncm=y
+
+# ASIX USB 网卡
+CONFIG_PACKAGE_kmod-usb-net-asix=y
+CONFIG_PACKAGE_kmod-usb-net-asix-ax88179=y
+
+# Realtek RTL8152/RTL8153/RTL8156 USB 网卡
+CONFIG_PACKAGE_kmod-usb-net-rtl8152=y
+
+# =========================
+# CPU 频率控制
+# =========================
+
+
+# =========================
+# TTYD 网页终端
+# =========================
+
+CONFIG_PACKAGE_ttyd=y
+CONFIG_PACKAGE_luci-app-ttyd=y
+
+# =========================
+# OpenSSH
+# =========================
+
+CONFIG_PACKAGE_openssh-server=y
+CONFIG_PACKAGE_openssh-keygen=y
+CONFIG_PACKAGE_openssh-sftp-server=y
+
+# =========================
+# 禁用 Dropbear
+# =========================
+
+CONFIG_PACKAGE_dropbear=n

@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 VIKINGYFY
+
+#云编译公用核心
 name: WRT-CORE
 
 on:
@@ -6,7 +10,22 @@ on:
       WRT_CONFIG:
         required: true
         type: string
-      WRT_SOURCE:
+      WRT_THEME:
+        required: true
+        type: string
+      WRT_NAME:
+        required: true
+        type: string
+      WRT_SSID:
+        required: true
+        type: string
+      WRT_WORD:
+        required: true
+        type: string
+      WRT_IP:
+        required: true
+        type: string
+      WRT_PW:
         required: true
         type: string
       WRT_REPO:
@@ -15,112 +34,136 @@ on:
       WRT_BRANCH:
         required: true
         type: string
-      WRT_SSH:
+      WRT_SOURCE:
+        required: true
+        type: string
+      WRT_PACKAGE:
+        required: false
+        type: string
+      WRT_TEST:
         required: false
         default: false
         type: boolean
 
-permissions:
-  contents: write
-  actions: write
-
 env:
-  WRT_CONFIG: ${{ inputs.WRT_CONFIG }}
-  WRT_SOURCE: ${{ inputs.WRT_SOURCE }}
-  WRT_REPO: ${{ inputs.WRT_REPO }}
-  WRT_BRANCH: ${{ inputs.WRT_BRANCH }}
+  WRT_CONFIG: ${{inputs.WRT_CONFIG}}
+  WRT_THEME: ${{inputs.WRT_THEME}}
+  WRT_NAME: ${{inputs.WRT_NAME}}
+  WRT_SSID: ${{inputs.WRT_SSID}}
+  WRT_WORD: ${{inputs.WRT_WORD}}
+  WRT_IP: ${{inputs.WRT_IP}}
+  WRT_PW: ${{inputs.WRT_PW}}
+  WRT_REPO: ${{inputs.WRT_REPO}}
+  WRT_BRANCH: ${{inputs.WRT_BRANCH}}
+  WRT_SOURCE: ${{inputs.WRT_SOURCE}}
+  WRT_PACKAGE: ${{inputs.WRT_PACKAGE}}
+  WRT_TEST: ${{inputs.WRT_TEST}}
 
 jobs:
   core:
-    name: ${{ inputs.WRT_CONFIG }}-${{ inputs.WRT_SOURCE }}
-    runs-on: ubuntu-22.04
-
+    name: ${{inputs.WRT_SOURCE}}
+    # 固定 Ubuntu 24.04 (noble)：ImmortalWrt 初始化脚本尚不支持 ubuntu-latest 的更新版本
+    runs-on: ubuntu-24.04
+    outputs:
+      cache_prefix: ${{steps.initialize-values.outputs.cache_prefix}}
+      cache_key: ${{steps.clone-code.outputs.cache_key}}
     steps:
       - name: Checkout Projects
         uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          persist-credentials: false
 
       - name: Initialization Environment
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
-          # Pin the runner to Ubuntu 22.04. The upstream init_build_environment.sh
-          # currently rejects newer hosted images (Ubuntu 26.04), so install the
-          # documented ImmortalWrt build dependencies directly instead.
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends \
-            ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential \
-            bzip2 ccache clang cmake cpio curl device-tree-compiler dos2unix ecj fastjar flex \
-            gawk gettext gcc-multilib g++-multilib git gnutls-dev gperf haveged help2man \
-            intltool lib32gcc-s1 libc6-dev-i386 libelf-dev libfuse-dev libglib2.0-dev \
-            libgmp3-dev libltdl-dev libmpc-dev libmpfr-dev libncurses-dev libpython3-dev \
-            libreadline-dev libssl-dev libtool libyaml-dev libz-dev lld llvm lrzsz mkisofs \
-            msmtp nano ninja-build p7zip p7zip-full patch pkgconf python3 python3-pip \
-            python3-ply python3-docutils python3-pyelftools qemu-utils re2c rsync scons \
-            squashfs-tools subversion swig texinfo uglifyjs upx-ucl unzip vim wget xmlto \
-            xxd zlib1g-dev zstd
+          sudo -E apt -yqq purge firefox
+          sudo -E apt -yqq update
+          sudo -E apt -yqq full-upgrade
+          sudo -E apt -yqq autoremove --purge
+          sudo -E apt -yqq autoclean
+          sudo -E apt -yqq clean
+          sudo -E apt -yqq install dos2unix libfuse-dev
+          sudo bash -c 'bash <(curl -sL https://build-scripts.immortalwrt.org/init_build_environment.sh)'
+          sudo -E systemctl daemon-reload
+          sudo -E timedatectl set-timezone "Asia/Shanghai"
 
-          sudo timedatectl set-timezone Asia/Shanghai
           sudo mkdir -p /mnt/build_wrt
-          sudo chown "$USER:$USER" /mnt/build_wrt
-          ln -s /mnt/build_wrt "$GITHUB_WORKSPACE/wrt"
+          sudo chown $USER:$USER /mnt/build_wrt
+          sudo ln -s /mnt/build_wrt $GITHUB_WORKSPACE/wrt
 
       - name: Initialization Values
+        id: initialize-values
         run: |
-          WRT_TARGET=$(grep -m 1 -oP '^CONFIG_TARGET_\K[\w]+(?=\=y)' "Config/$WRT_CONFIG.txt")
-          if [[ "$WRT_CONFIG" == "Super-Gateway-S20P" ]]; then
-            WRT_SUBTARGET="filogic"
-          else
-            WRT_SUBTARGET=$(grep -m 1 -oP "^CONFIG_TARGET_${WRT_TARGET}_\K[\w]+(?=\=y)" "Config/$WRT_CONFIG.txt")
-          fi
-          WRT_DATE=$(date +"%y.%m.%d-%H.%M.%S")
-          WRT_CACHE_PREFIX="wrt-${WRT_SOURCE}-${WRT_BRANCH}-${WRT_TARGET}-${WRT_SUBTARGET}"
+          WRT_TARGET=$(grep -m 1 -oP '^CONFIG_TARGET_\K[\w]+(?=\=y)' "./Config/$WRT_CONFIG.txt")
+          WRT_SUBTARGET=$(grep -m 1 -oP "^CONFIG_TARGET_${WRT_TARGET}_\K[\w]+(?=\=y)" "./Config/$WRT_CONFIG.txt")
+          WRT_CACHE_SOURCE=${WRT_SOURCE//\//-}
+          WRT_CACHE_BRANCH=${WRT_BRANCH//\//-}
+          WRT_CACHE_TARGET="$WRT_TARGET-$WRT_SUBTARGET"
+          WRT_CACHE_PREFIX="wrt-$WRT_CACHE_SOURCE-$WRT_CACHE_BRANCH-$WRT_CACHE_TARGET"
 
           {
+            echo "WRT_INFO=${WRT_SOURCE%%/*}"
+            echo "WRT_DATE=$(TZ=UTC-8 date +"%y.%m.%d-%H.%M.%S")"
+            echo "WRT_MARK=${GITHUB_REPOSITORY%%/*}"
             echo "WRT_TARGET=$WRT_TARGET"
             echo "WRT_SUBTARGET=$WRT_SUBTARGET"
-            echo "WRT_DATE=$WRT_DATE"
+            echo "WRT_CACHE_TARGET=$WRT_CACHE_TARGET"
             echo "WRT_CACHE_PREFIX=$WRT_CACHE_PREFIX"
+            echo "WRT_WIFI=wifi-yes"
+            echo "WRT_KVER=none"
+            echo "WRT_LIST=none"
           } >> "$GITHUB_ENV"
+          echo "cache_prefix=$WRT_CACHE_PREFIX" >> "$GITHUB_OUTPUT"
 
-      - name: Clone latest configured upstream branch
+      - name: Clone Code
+        id: clone-code
         run: |
           git clone --depth=1 --single-branch --branch "$WRT_BRANCH" "$WRT_REPO" ./wrt/
+
           cd ./wrt/
           WRT_HASH=$(git rev-parse HEAD)
-          echo "WRT_HASH=$WRT_HASH" >> "$GITHUB_ENV"
-          echo "WRT_CACHE_KEY=$WRT_CACHE_PREFIX-$WRT_HASH" >> "$GITHUB_ENV"
+          echo "WRT_HASH=$WRT_HASH" >> $GITHUB_ENV
+          echo "WRT_CACHE_KEY=$WRT_CACHE_PREFIX-$WRT_HASH" >> $GITHUB_ENV
+          echo "cache_key=$WRT_CACHE_PREFIX-$WRT_HASH" >> "$GITHUB_OUTPUT"
+
+          # GitHub Action 移除国内下载源
+          PROJECT_MIRRORS_FILE="./scripts/projectsmirrors.json"
+          if [ -f "$PROJECT_MIRRORS_FILE" ]; then
+            sed -i '/.cn\//d; /tencent/d; /aliyun/d' "$PROJECT_MIRRORS_FILE"
+          fi
 
       - name: Check Scripts
         run: |
-          find ./Scripts ./Config -type f \( -name '*.sh' -o -name '*.txt' \) -exec dos2unix {} \;
-          chmod +x ./Scripts/*.sh
+          find ./ -maxdepth 3 -type f -iregex ".*\(txt\|sh\)$" -exec dos2unix {} \; -exec chmod +x {} \;
 
       - name: Restore Build Cache
         id: cache-restore
+        if: ${{ !inputs.WRT_TEST }}
         uses: actions/cache/restore@v4
         with:
-          key: ${{ env.WRT_CACHE_KEY }}
-          restore-keys: |
-            ${{ env.WRT_CACHE_PREFIX }}-
+          key: ${{env.WRT_CACHE_KEY}}
+          restore-keys: ${{env.WRT_CACHE_PREFIX}}-
           path: |
             ./wrt/.ccache
             ./wrt/staging_dir/host*
             ./wrt/staging_dir/tool*
 
-      - name: Prepare Restored Cache
-        if: ${{ steps.cache-restore.outputs.cache-matched-key != '' }}
+      - name: Prepare Restored Build Cache
+        if: ${{ !inputs.WRT_TEST && steps.cache-restore.outputs.cache-matched-key != '' }}
         run: |
-          find ./wrt/staging_dir -type d -name stamp -not -path '*target*' 2>/dev/null | while read -r DIR; do
+          find "./wrt/staging_dir" -type d -name "stamp" -not -path "*target*" | while read -r DIR; do
             find "$DIR" -type f -exec touch {} +
           done
           mkdir -p ./wrt/tmp
-          echo 1 > ./wrt/tmp/.build
+          echo "1" > ./wrt/tmp/.build
+          echo "restored build cache: ${{steps.cache-restore.outputs.cache-matched-key}}"
 
       - name: Update Feeds
         run: |
           cd ./wrt/
+
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
@@ -133,151 +176,116 @@ jobs:
       - name: Custom Settings
         run: |
           cd ./wrt/
-
-          UPSTREAM_CONFIG="./defconfig/mt7986-ax6000.config"
-          if [ ! -f "$UPSTREAM_CONFIG" ]; then
-            echo "Upstream MT7986 defconfig not found: $UPSTREAM_CONFIG"
-            exit 1
-          fi
-
-          # 继承当前所选上游自己的 MT7986 闭源 Wi-Fi / WED / WARP 配置。
-          cp "$UPSTREAM_CONFIG" .config
-
-          # 上游 defconfig 可能预选多个设备 profile；清除所有设备选择，由本仓库设备配置接管。
-          sed -i -E \
-            -e '/^CONFIG_TARGET_MULTI_PROFILE=/d' \
-            -e '/^# CONFIG_TARGET_MULTI_PROFILE is not set/d' \
-            -e '/^CONFIG_TARGET_.*_DEVICE_/d' \
-            .config
-
-          cat "$GITHUB_WORKSPACE/Config/$WRT_CONFIG.txt" >> .config
-          [ -f "$GITHUB_WORKSPACE/Config/GENERAL.txt" ] && cat "$GITHUB_WORKSPACE/Config/GENERAL.txt" >> .config
-          [ -f "$GITHUB_WORKSPACE/Config/PRIVATE.txt" ] && cat "$GITHUB_WORKSPACE/Config/PRIVATE.txt" >> .config
-
+          cat "$GITHUB_WORKSPACE/Config/$WRT_CONFIG.txt" "$GITHUB_WORKSPACE/Config/GENERAL.txt" >> .config
           "$GITHUB_WORKSPACE/Scripts/Settings.sh"
-          make defconfig
-
-          # S20P package guard: fail early if the requested interactive shell / benchmarks were dropped.
-          if [[ "$WRT_CONFIG" == "Super-Gateway-S20P" ]]; then
-            for pkg in bash iperf3 coremark mmc-utils kmod-nvme nvme-cli; do
-              grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config || {
-                echo "Required S20P package missing after make defconfig: ${pkg}"
-                exit 1
-              }
-            done
-            grep -q '^CONFIG_COREMARK_NUMBER_OF_THREADS=4$' .config || {
-              echo "CoreMark must be built for four MT7986A CPU cores"
-              exit 1
-            }
-          fi
-
-      - name: Download Latest Mihomo Core
-        if: ${{ env.WRT_CONFIG == 'Super-Gateway-S20P' }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          "$GITHUB_WORKSPACE/Scripts/Download-Mihomo.sh"
-
-      - name: SSH Connection
-        if: ${{ inputs.WRT_SSH }}
-        uses: P3TERX/ssh2actions@v1.0.0
-        env:
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          make defconfig -j"$(nproc)"
+          test "$(grep -E '^CONFIG_TARGET_DEVICE_.*=y$' .config)" = 'CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_link_nn6000-v2=y'
+          make clean -j"$(nproc)"
 
       - name: Download Packages
+        if: ${{ !inputs.WRT_TEST }}
         run: |
           cd ./wrt/
-          make download -j"$(nproc)"
+
+          make download -j$(nproc)
 
       - name: Compile Firmware
+        if: ${{ !inputs.WRT_TEST }}
         run: |
           cd ./wrt/
-          make -j"$(nproc)" || make -j1 V=s
+
+          make -j$(nproc) || make -j1 V=s
 
       - name: Save Build Cache
-        if: ${{ success() && steps.cache-restore.outputs.cache-hit != 'true' }}
+        if: ${{ !inputs.WRT_TEST && success() && steps.cache-restore.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v4
         with:
-          key: ${{ env.WRT_CACHE_KEY }}
+          key: ${{env.WRT_CACHE_KEY}}
           path: |
             ./wrt/.ccache
             ./wrt/staging_dir/host*
             ./wrt/staging_dir/tool*
 
-      - name: Package Firmware
+      - name: Machine Information
         run: |
           cd ./wrt/
-          mkdir -p ./upload
 
-          cp .config "./upload/Config-${WRT_CONFIG}-${WRT_SOURCE}-${WRT_DATE}.txt"
+          echo "======================="
+          lscpu | grep -E "name|Core|Thread"
+          echo "======================="
+          df -h
+          echo "======================="
+          du -h --max-depth=1
+          echo "======================="
 
-          TARGET_DIR=$(find ./bin/targets -mindepth 2 -maxdepth 2 -type d | head -n 1)
-          if [ -z "$TARGET_DIR" ]; then
-            echo 'Firmware target directory not found.'
-            exit 1
+      - name: Package Firmware
+        run: |
+          cd ./wrt/ && mkdir ./upload/
+
+          cp -f ./.config ./upload/Config-"$WRT_CONFIG"-"$WRT_INFO"-"$WRT_BRANCH"-"$WRT_DATE".txt
+
+          if [[ "$WRT_TEST" != 'true' ]]; then
+            echo "WRT_KVER=$(find ./bin/targets/ -type f -name "*.manifest" -exec grep -oP '^kernel - \K[\d\.]+' {} \;)" >> $GITHUB_ENV
+            echo "WRT_LIST=$(find ./bin/targets/ -type f -name "*.manifest" -exec grep -oP '^luci-(app|theme)[^ ]*' {} \; | tr '\n' ' ')" >> $GITHUB_ENV
+
+            find ./bin/targets/ -iregex ".*\(buildinfo\|json\|sha256sums\|packages\)$" -exec rm -rf {} +
+
+            for FILE in $(find ./bin/targets/ -type f -iname "*$WRT_TARGET*") ; do
+              EXT=$(basename $FILE | cut -d '.' -f 2-)
+              NAME=$(basename $FILE | cut -d '.' -f 1 | grep -io "\($WRT_TARGET\).*")
+              NEW_FILE="$NAME"-"$WRT_INFO"-"$WRT_BRANCH"-"$WRT_WIFI"-"$WRT_DATE"."$EXT"
+              mv -f $FILE ./upload/$NEW_FILE
+            done
+
+            find ./bin/targets/ -type f -exec mv -f {} ./upload/ \;
+
+            make clean -j$(nproc)
           fi
 
-          WRT_KVER=$(find "$TARGET_DIR" -maxdepth 1 -type f -name '*.manifest' -exec grep -oP '^kernel - \K[\d\.]+' {} \; | head -n 1)
-          echo "WRT_KVER=${WRT_KVER:-unknown}" >> "$GITHUB_ENV"
-
-          WRT_LIST=$(find "$TARGET_DIR" -maxdepth 1 -type f -name '*.manifest' \
-            -exec awk '$1 ~ /^luci-(app|theme)-/ || $1 == "ua3f" || $1 == "luci-proto-wireguard" || $1 == "bash" || $1 == "iperf3" || $1 == "coremark" || $1 == "mmc-utils" || $1 == "nvme-cli" { print "- `" $1 "` — " $3 }' {} \; | sort -u)
-          if [ -z "$WRT_LIST" ]; then
-            WRT_LIST='- 无'
-          fi
-          {
-            echo 'WRT_LIST<<EOF'
-            echo "$WRT_LIST"
-            echo 'EOF'
-          } >> "$GITHUB_ENV"
-
-          find "$TARGET_DIR" -maxdepth 1 -type f \
-            ! -name '*.buildinfo' \
-            ! -name 'profiles.json' \
-            ! -name 'sha256sums' \
-            -exec cp -f {} ./upload/ \;
-
-      - name: Upload Firmware Artifact
+      - name: Upload configuration artifact
+        if: ${{ inputs.WRT_TEST }}
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.WRT_CONFIG }}-${{ env.WRT_SOURCE }}-${{ env.WRT_DATE }}
-          path: ./wrt/upload/*
+          name: ${{ env.WRT_CONFIG }}-configuration
+          path: ./wrt/upload/*.txt
           if-no-files-found: error
 
       - name: Upload firmware to a draft release
+        if: ${{ !inputs.WRT_TEST }}
         id: firmware-release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ env.WRT_CONFIG }}-${{ env.WRT_SOURCE }}-${{ env.WRT_DATE }}-${{ github.run_id }}.${{ github.run_attempt }}
+          tag_name: ${{ env.WRT_CONFIG }}-${{ env.WRT_INFO }}-${{ env.WRT_BRANCH }}-${{ env.WRT_DATE }}-${{ github.run_id }}.${{ github.run_attempt }}
           target_commitish: ${{ github.sha }}
-          fail_on_unmatched_files: true
           draft: true
-          name: ${{ env.WRT_CONFIG }} - ${{ env.WRT_SOURCE }} - ${{ env.WRT_DATE }}
-          files: ./wrt/upload/*
+          fail_on_unmatched_files: true
+          files: ./wrt/upload/*.*
           body: |
-            源码：${{ env.WRT_REPO }}
-            分支：${{ env.WRT_BRANCH }}
-            上游源码提交：${{ env.WRT_HASH }}
+            源码：${{env.WRT_REPO}}
+            分支：${{env.WRT_BRANCH}}
+            上游源码提交：${{env.WRT_HASH}}
             构建配置提交：${{ github.sha }}
             构建记录：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
-            配置：${{ env.WRT_CONFIG }}
-            平台：${{ env.WRT_TARGET }}/${{ env.WRT_SUBTARGET }}
-            内核：${{ env.WRT_KVER }}
-            Mihomo：${{ env.MIHOMO_VERSION }}
-            OpenClash 源码提交：${{ env.OPENCLASH_COMMIT }}
-            UA3F：${{ env.UA3F_VERSION }}（${{ env.UA3F_COMMIT }}）
+            配置：${{env.WRT_CONFIG}}
+            平台：${{env.WRT_TARGET}}
 
-            LuCI 插件 / 主题与网络组件：
-            ${{ env.WRT_LIST }}
+            登录地址：${{env.WRT_IP}}
+            登录密码：${{env.WRT_PW}}
+
+            WIFI名称：${{env.WRT_SSID}}
+            WIFI密码：${{env.WRT_WORD}}
+
+            内核版本：${{env.WRT_KVER}}
+            插件列表：${{env.WRT_LIST}}
 
       - name: Publish firmware and retain only the newest in this stream
+        if: ${{ !inputs.WRT_TEST }}
         uses: actions/github-script@v7
         env:
           RELEASE_ID: ${{ steps.firmware-release.outputs.id }}
-          RELEASE_PREFIX: ${{ env.WRT_CONFIG }}-${{ env.WRT_SOURCE }}-
-          RELEASE_TAG: ${{ env.WRT_CONFIG }}-${{ env.WRT_SOURCE }}-${{ env.WRT_DATE }}-${{ github.run_id }}.${{ github.run_attempt }}
+          RELEASE_PREFIX: ${{ env.WRT_CONFIG }}-${{ env.WRT_INFO }}-${{ env.WRT_BRANCH }}-
+          RELEASE_TAG: ${{ env.WRT_CONFIG }}-${{ env.WRT_INFO }}-${{ env.WRT_BRANCH }}-${{ env.WRT_DATE }}-${{ github.run_id }}.${{ github.run_attempt }}
         with:
           script: |
             const { owner, repo } = context.repo;
@@ -351,3 +359,43 @@ jobs:
                 if (error.status !== 404) throw error; // Another finished run may already have removed it.
               }
             }
+
+  cache-rollover:
+    name: Roll cache generations
+    needs: core
+    if: ${{ !inputs.WRT_TEST && needs.core.result == 'success' }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: wrt-cache-rollover-${{github.ref}}-${{needs.core.outputs.cache_prefix}}
+      cancel-in-progress: false
+    env:
+      GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
+      GH_REPO: ${{github.repository}}
+      WRT_CACHE_PREFIX: ${{needs.core.outputs.cache_prefix}}
+      WRT_CACHE_KEY: ${{needs.core.outputs.cache_key}}
+    steps:
+      - name: Roll Build Cache
+        run: |
+          set -euo pipefail
+
+          CURRENT_CACHE_KEYS=$(gh cache list --repo "$GH_REPO" --key "$WRT_CACHE_KEY" --ref "$GITHUB_REF" --limit 100 --json key --jq '.[].key')
+          CURRENT_CACHE_FOUND=0
+          while IFS= read -r CACHE_KEY; do
+            if [ "$CACHE_KEY" = "$WRT_CACHE_KEY" ]; then
+              CURRENT_CACHE_FOUND=1
+              break
+            fi
+          done <<< "$CURRENT_CACHE_KEYS"
+
+          if [ "$CURRENT_CACHE_FOUND" -ne 1 ]; then
+            echo "skip cache rollover: current cache is not available yet"
+            exit 0
+          fi
+
+          gh cache list --repo "$GH_REPO" --key "$WRT_CACHE_PREFIX-" --ref "$GITHUB_REF" --limit 100 --json id,key --jq '.[] | [.id, .key] | @tsv' |
+            while IFS=$'\t' read -r CACHE_ID CACHE_KEY; do
+              [ -n "$CACHE_ID" ] || continue
+              [ "$CACHE_KEY" = "$WRT_CACHE_KEY" ] && continue
+              gh cache delete "$CACHE_ID" --repo "$GH_REPO" ||
+                echo "warning: failed to delete cache $CACHE_ID ($CACHE_KEY)"
+            done

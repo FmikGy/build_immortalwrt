@@ -1,95 +1,76 @@
 #!/bin/bash
-set -e
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 VIKINGYFY
 
-# MT7986 设备编译设置扩展入口。
-# AX6000 与 S20P 均继承所选上游的 defconfig/mt7986-ax6000.config，
-# 再依次叠加各自设备配置、GENERAL.txt 与 PRIVATE.txt。
+#移除luci-app-attendedsysupgrade
+sed -i "/attendedsysupgrade/d" $(find ./feeds/luci/collections/ -type f -name "Makefile")
+#修改默认主题
+sed -i "s/luci-theme-bootstrap/luci-theme-$WRT_THEME/g" $(find ./feeds/luci/collections/ -type f -name "Makefile")
+#修改immortalwrt.lan关联IP
+sed -i "s/192\.168\.[0-9]*\.[0-9]*/$WRT_IP/g" $(find ./feeds/luci/modules/luci-mod-system/ -type f -name "flash.js")
+#添加编译日期标识
+sed -i "s/(\(luciversion || ''\))/(\1) + (' \/ $WRT_MARK-$WRT_DATE')/g" $(find ./feeds/luci/modules/luci-mod-status/ -type f -name "10_system.js")
 
-# OpenSSH：首启时直接修改 sshd_config，允许 root 登录并开启密码认证。
-mkdir -p ./package/base-files/files/etc/uci-defaults
-cat > ./package/base-files/files/etc/uci-defaults/99-openssh-root <<'EOF'
-#!/bin/sh
-
-SSHD_CONFIG="/etc/ssh/sshd_config"
-[ -f "$SSHD_CONFIG" ] || exit 0
-
-if grep -qE '^[#[:space:]]*PermitRootLogin[[:space:]]+' "$SSHD_CONFIG"; then
-    sed -i -E 's|^[#[:space:]]*PermitRootLogin[[:space:]].*|PermitRootLogin yes|' "$SSHD_CONFIG"
-else
-    echo 'PermitRootLogin yes' >> "$SSHD_CONFIG"
+WIFI_SH=$(find ./target/linux/qualcommax/base-files/etc/uci-defaults/ -type f -name "*set-wireless.sh" 2>/dev/null)
+WIFI_UC="./package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc"
+if [ -f "$WIFI_SH" ]; then
+	#修改WIFI名称
+	sed -i "s/BASE_SSID='.*'/BASE_SSID='$WRT_SSID'/g" $WIFI_SH
+	#修改WIFI密码
+	sed -i "s/BASE_WORD='.*'/BASE_WORD='$WRT_WORD'/g" $WIFI_SH
+elif [ -f "$WIFI_UC" ]; then
+	if grep -q "ssid: defaults?" "$WIFI_UC"; then
+		#适配新版 ucode 无线配置
+		sed -i "s|ssid: defaults?.*|ssid: '$WRT_SSID',|; s|key: defaults?.*|key: '$WRT_WORD',|" "$WIFI_UC"
+	else
+		#兼容原有无线配置格式（NN6000 V2）
+		sed -i "s/ssid='.*'/ssid='$WRT_SSID'/g" "$WIFI_UC"
+		sed -i "s/key='.*'/key='$WRT_WORD'/g" "$WIFI_UC"
+	fi
 fi
 
-if grep -qE '^[#[:space:]]*PasswordAuthentication[[:space:]]+' "$SSHD_CONFIG"; then
-    sed -i -E 's|^[#[:space:]]*PasswordAuthentication[[:space:]].*|PasswordAuthentication yes|' "$SSHD_CONFIG"
-else
-    echo 'PasswordAuthentication yes' >> "$SSHD_CONFIG"
+CFG_FILE="./package/base-files/files/bin/config_generate"
+#修改默认IP地址
+sed -i "s/192\.168\.[0-9]*\.[0-9]*/$WRT_IP/g" $CFG_FILE
+#修改默认主机名
+sed -i "s/hostname='.*'/hostname='$WRT_NAME'/g" $CFG_FILE
+
+#配置文件修改
+echo "CONFIG_PACKAGE_luci=y" >> ./.config
+echo "CONFIG_LUCI_LANG_zh_Hans=y" >> ./.config
+echo "CONFIG_PACKAGE_luci-theme-$WRT_THEME=y" >> ./.config
+echo "CONFIG_PACKAGE_luci-app-$WRT_THEME-config=y" >> ./.config
+
+#引入私有扩展配置
+if [ -f "$GITHUB_WORKSPACE/Config/PRIVATE.txt" ]; then
+	echo "Applying private configurations from PRIVATE.txt..."
+	cat $GITHUB_WORKSPACE/Config/PRIVATE.txt >> ./.config
 fi
 
-# Ensure the OpenSSH daemon starts automatically after first boot.
-[ -x /etc/init.d/sshd ] && /etc/init.d/sshd enable
-
-exit 0
-EOF
-chmod +x ./package/base-files/files/etc/uci-defaults/99-openssh-root
-
-# S20P：首启时将 LuCI 默认语言设置为简体中文（翻译包在设备配置中选择）。
-if [[ "${WRT_CONFIG:-}" == "Super-Gateway-S20P" ]]; then
-    # 仅 S20P 将 root 的交互登录 Shell 改为 GNU Bash。
-    # /bin/sh 仍保持 BusyBox ash，避免影响 OpenWrt 启动脚本。
-    # 仅 S20P 将 root 的交互登录 Shell 改为 GNU Bash。
-    # /bin/sh 仍保持 BusyBox ash，避免影响 OpenWrt 启动脚本。
-    ROOT_PASSWD_FILE="./package/base-files/files/etc/passwd"
-    if [ ! -f "$ROOT_PASSWD_FILE" ]; then
-        echo "Root passwd file not found: $ROOT_PASSWD_FILE"
-        exit 1
-    fi
-    ROOT_SHELL="$(awk -F: '$1 == "root" { print $7; exit }' "$ROOT_PASSWD_FILE")"
-    if [ "$ROOT_SHELL" = "/bin/ash" ]; then
-        awk -F: 'BEGIN { OFS = ":" } $1 == "root" { $7 = "/bin/bash" } { print }' "$ROOT_PASSWD_FILE" > "${ROOT_PASSWD_FILE}.tmp"
-        mv "${ROOT_PASSWD_FILE}.tmp" "$ROOT_PASSWD_FILE"
-    elif [ "$ROOT_SHELL" != "/bin/bash" ]; then
-        echo "Unexpected root login shell in $ROOT_PASSWD_FILE: ${ROOT_SHELL:-missing}"
-        exit 1
-    fi
-    grep -q '^root:[^:]*:0:0:root:/root:/bin/bash$' "$ROOT_PASSWD_FILE" || {
-        echo "Unable to set S20P root login shell to /bin/bash"
-        exit 1
-    }
-    # S20P：首次启动时将 LAN 默认地址设为 192.168.1.1。
-    # uci-defaults 成功执行后会被系统移除，不会在后续重启时覆盖用户修改。
-    cat > ./package/base-files/files/etc/uci-defaults/99-s20p-lan-ip <<'EOF'
-#!/bin/sh
-
-uci -q set network.lan.ipaddr='192.168.1.1'
-uci -q commit network
-
-exit 0
-EOF
-    chmod +x ./package/base-files/files/etc/uci-defaults/99-s20p-lan-ip
-
-    cat > ./package/base-files/files/etc/uci-defaults/99-luci-language-zh-cn <<'EOF'
-#!/bin/sh
-
-uci -q set luci.main.lang='zh_cn'
-uci -q commit luci
-
-exit 0
-EOF
-    chmod +x ./package/base-files/files/etc/uci-defaults/99-luci-language-zh-cn
+#手动调整的插件
+if [ -n "$WRT_PACKAGE" ]; then
+	echo -e "$WRT_PACKAGE" >> ./.config
 fi
 
-# opkg：首启后统一切换为北京大学 ImmortalWrt 镜像。
-# 同时兼容上游默认 downloads.immortalwrt.org 与其首次启动后使用的 vsean 镜像。
-cat > ./package/base-files/files/etc/uci-defaults/99-opkg-pku-mirror <<'EOF'
-#!/bin/sh
+#无WIFI配置标志
+if [[ "${WRT_CONFIG,,}" == *"wifi"* && "${WRT_CONFIG,,}" == *"no"* ]]; then
+	echo "WRT_WIFI=wifi-no" >> $GITHUB_ENV
+fi
 
-DISTFEEDS="/etc/opkg/distfeeds.conf"
-[ -f "$DISTFEEDS" ] || exit 0
+#高通平台调整
+DTS_PATH="./target/linux/qualcommax/dts/"
+if [[ "${WRT_TARGET^^}" == *"QUALCOMMAX"* ]]; then
+	#无WIFI配置调整Q6大小
+	if [[ "${WRT_CONFIG,,}" == *"wifi"* && "${WRT_CONFIG,,}" == *"no"* ]]; then
+		find $DTS_PATH -type f ! -iname '*nowifi*' -exec sed -i 's/ipq\(6018\|8074\).dtsi/ipq\1-nowifi.dtsi/g' {} +
+		echo "qualcommax set up nowifi successfully!"
+	fi
+fi
 
-sed -e 's,https://downloads.immortalwrt.org,https://mirrors.pku.edu.cn/immortalwrt,g' \
-    -e 's,https://mirrors.vsean.net/openwrt,https://mirrors.pku.edu.cn/immortalwrt,g' \
-    -i.bak "$DISTFEEDS"
+# OpenSSH：允许 root 使用密码登录
+mkdir -p ./package/base-files/files/etc/ssh/sshd_config.d
 
-exit 0
+cat > ./package/base-files/files/etc/ssh/sshd_config.d/99-openwrt.conf <<'EOF'
+PermitRootLogin yes
+PasswordAuthentication yes
 EOF
-chmod +x ./package/base-files/files/etc/uci-defaults/99-opkg-pku-mirror
