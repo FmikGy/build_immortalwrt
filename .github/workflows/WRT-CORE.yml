@@ -245,12 +245,14 @@ jobs:
           path: ./wrt/upload/*
           if-no-files-found: error
 
-      - name: Release Firmware
+      - name: Upload firmware to a draft release
+        id: firmware-release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.WRT_CONFIG }}-${{ env.WRT_SOURCE }}-${{ env.WRT_DATE }}-${{ github.run_id }}.${{ github.run_attempt }}
           target_commitish: ${{ github.sha }}
           fail_on_unmatched_files: true
+          draft: true
           name: ${{ env.WRT_CONFIG }} - ${{ env.WRT_SOURCE }} - ${{ env.WRT_DATE }}
           files: ./wrt/upload/*
           body: |
@@ -269,3 +271,83 @@ jobs:
 
             LuCI 插件 / 主题与网络组件：
             ${{ env.WRT_LIST }}
+
+      - name: Publish firmware and retain only the newest in this stream
+        uses: actions/github-script@v7
+        env:
+          RELEASE_ID: ${{ steps.firmware-release.outputs.id }}
+          RELEASE_PREFIX: ${{ env.WRT_CONFIG }}-${{ env.WRT_SOURCE }}-
+          RELEASE_TAG: ${{ env.WRT_CONFIG }}-${{ env.WRT_SOURCE }}-${{ env.WRT_DATE }}-${{ github.run_id }}.${{ github.run_attempt }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const scope = { owner, repo };
+            const releaseId = Number(process.env.RELEASE_ID);
+            const tag = process.env.RELEASE_TAG;
+            const prefix = process.env.RELEASE_PREFIX;
+            if (!Number.isSafeInteger(releaseId) || releaseId <= 0 || !prefix) {
+              throw new Error('Missing release identity; nothing will be deleted.');
+            }
+
+            function version(name) {
+              if (!name?.startsWith(prefix)) return null;
+              const match = /^(\d{2}\.\d{2}\.\d{2}-\d{2}\.\d{2}\.\d{2})(?:-(\d+)\.(\d+))?$/.exec(name.slice(prefix.length));
+              return match && [match[1], BigInt(match[2] || '0'), BigInt(match[3] || '0')];
+            }
+            function compare(a, b) {
+              for (let i = 0; i < a.length; i++) {
+                if (a[i] !== b[i]) return a[i] > b[i] ? 1 : -1;
+              }
+              return 0;
+            }
+            async function hasFirmware(id) {
+              const assets = await github.paginate(github.rest.repos.listReleaseAssets,
+                { ...scope, release_id: id, per_page: 100 });
+              return assets.some(a => a.state === 'uploaded' && a.size > 0 && /\.(bin|img|itb|ubi|trx|img\.gz)$/i.test(a.name));
+            }
+
+            if (!version(tag)) throw new Error('Unexpected firmware tag format.');
+            const { data: candidate } = await github.rest.repos.getRelease({ ...scope, release_id: releaseId });
+            if (candidate.tag_name !== tag || candidate.prerelease || !(await hasFirmware(releaseId))) {
+              throw new Error('Firmware upload not verified; existing releases left untouched.');
+            }
+            if (candidate.draft) {
+              await github.rest.repos.updateRelease({ ...scope, release_id: releaseId, draft: false });
+            }
+            const published = (await github.rest.repos.getRelease({ ...scope, release_id: releaseId })).data;
+            if (published.draft || !published.published_at || published.tag_name !== tag) {
+              throw new Error('Publishing was not verified; existing releases left untouched.');
+            }
+            async function tagMatches(name, sha) {
+              let ref = (await github.rest.git.getRef({ ...scope, ref: 'tags/' + name })).data.object;
+              for (let i = 0; ref.type === 'tag' && i < 5; i++) {
+                ref = (await github.rest.git.getTag({ ...scope, tag_sha: ref.sha })).data.object;
+              }
+              return ref.type === 'commit' && ref.sha === sha;
+            }
+            if (!(await tagMatches(tag, context.sha))) {
+              throw new Error('Published tag does not match the build checkout; existing releases left untouched.');
+            }
+
+            const releases = await github.paginate(github.rest.repos.listReleases, { ...scope, per_page: 100 });
+            const stream = releases.filter(r => !r.draft && !r.prerelease && r.published_at)
+              .map(r => ({ ...r, version: version(r.tag_name) })).filter(r => r.version)
+              .sort((a, b) => compare(b.version, a.version));
+            if (!stream.some(r => r.id === releaseId) || !(await hasFirmware(stream[0].id))) {
+              throw new Error('Newest firmware could not be verified; existing releases left untouched.');
+            }
+
+            const newest = stream[0];
+            if (newest.id !== releaseId && (!/^[a-f0-9]{40}$/i.test(newest.target_commitish ?? '') ||
+                !(await tagMatches(newest.tag_name, newest.target_commitish)))) {
+              throw new Error('Newest release tag could not be verified; existing releases left untouched.');
+            }
+            for (const release of stream) {
+              if (compare(release.version, newest.version) >= 0) continue;
+              try {
+                // Delete only this release record and its assets, never the Git tag.
+                await github.rest.repos.deleteRelease({ ...scope, release_id: release.id });
+              } catch (error) {
+                if (error.status !== 404) throw error; // Another finished run may already have removed it.
+              }
+            }
