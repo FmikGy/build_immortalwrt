@@ -38,6 +38,8 @@ jobs:
     steps:
       - name: Checkout Projects
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
 
       - name: Initialization Environment
         env:
@@ -82,7 +84,7 @@ jobs:
             echo "WRT_CACHE_PREFIX=$WRT_CACHE_PREFIX"
           } >> "$GITHUB_ENV"
 
-      - name: Clone Code
+      - name: Clone latest configured upstream branch
         run: |
           git clone --depth=1 --single-branch --branch "$WRT_BRANCH" "$WRT_REPO" ./wrt/
           cd ./wrt/
@@ -246,13 +248,17 @@ jobs:
       - name: Release Firmware
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ env.WRT_CONFIG }}-${{ env.WRT_SOURCE }}-${{ env.WRT_DATE }}
+          tag_name: ${{ env.WRT_CONFIG }}-${{ env.WRT_SOURCE }}-${{ env.WRT_DATE }}-${{ github.run_id }}.${{ github.run_attempt }}
+          target_commitish: ${{ github.sha }}
+          fail_on_unmatched_files: true
           name: ${{ env.WRT_CONFIG }} - ${{ env.WRT_SOURCE }} - ${{ env.WRT_DATE }}
           files: ./wrt/upload/*
           body: |
             源码：${{ env.WRT_REPO }}
             分支：${{ env.WRT_BRANCH }}
-            提交：${{ env.WRT_HASH }}
+            上游源码提交：${{ env.WRT_HASH }}
+            构建配置提交：${{ github.sha }}
+            构建记录：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
             配置：${{ env.WRT_CONFIG }}
             平台：${{ env.WRT_TARGET }}/${{ env.WRT_SUBTARGET }}
