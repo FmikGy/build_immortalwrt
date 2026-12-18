@@ -54,11 +54,11 @@ S20P 额外加入：
 - `luci-app-uhttpd`
 - `luci-app-upnp`
 - `luci-app-vsftpd`
-- `ua3f`：官方 UA3F v3.7.0，包含 LuCI 管理页面及简体中文翻译
+- `ua3f`：官方最新正式版 UA3F，包含 LuCI 管理页面及简体中文翻译
 - `kmod-nft-queue`、`kmod-nft-tproxy`：UA3F 在 nftables 下使用的内核模块
 - `kmod-wireguard`、`wireguard-tools`、`luci-proto-wireguard`：WireGuard 内核、工具及 LuCI 网络协议支持
 
-UA3F 官方仓库将 LuCI 页面集成在 `ua3f` 包中，不需要额外的 `luci-app-ua3f`。UA3F 源码固定使用稳定版 `v3.7.0`，避免追踪未发布的开发提交。WireGuard 通过 LuCI「网络 → 接口」添加 WireGuard 接口。
+UA3F 官方仓库将 LuCI 页面集成在 `ua3f` 包中，不需要额外的 `luci-app-ua3f`。每次构建通过 GitHub Latest Release 获取官方正式版并检出实际标签；查询或下载失败时停止构建，不回退到开发分支。WireGuard 通过 LuCI「网络 → 接口」添加 WireGuard 接口。
 
 Aurora 两个软件包分别来自 [`eamonxg/luci-app-aurora-config`](https://github.com/eamonxg/luci-app-aurora-config) 与 [`eamonxg/luci-theme-aurora`](https://github.com/eamonxg/luci-theme-aurora) 的 `master` 分支。它们只在 S20P 构建时克隆，不会改变现有 AX6000 固件的软件包集合。
 
@@ -153,7 +153,7 @@ CoreMark 上游包带有一次性首启任务：首次启动会安排在凌晨 4
 - `Config/Super-Gateway-S20P.txt`：Super Gateway S20P / Filogic 设备、LuCI 插件、UA3F、WireGuard、Bash、iperf3、CoreMark、mmc-utils、NVMe、简体中文与 USB 驱动配置
 - `Config/GENERAL.txt`：通用构建配置，包括 OpenSSH、uHTTPd、TTYD、DDNS 等
 - `Config/PRIVATE.txt`：通用私人插件选择，目前为 OpenClash
-- `Scripts/Packages.sh`：每次构建拉取最新 OpenClash dev；S20P 额外克隆 UA3F v3.7.0 与 Aurora app/theme
+- `Scripts/Packages.sh`：每次构建拉取最新 OpenClash dev；S20P 额外获取 UA3F 最新正式版与 Aurora app/theme
 - `Scripts/Download-Mihomo.sh`：S20P 每次构建时下载、校验并预装官方最新稳定版 Mihomo ARM64 内核
 - `Scripts/Handles.sh`：源码修正扩展
 - `Scripts/Settings.sh`：OpenSSH root 登录、S20P Bash 默认登录 Shell、简体中文默认语言与 opkg 北大镜像设置
