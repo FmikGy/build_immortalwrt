@@ -156,15 +156,19 @@ jobs:
           fi
 
           cat "$GITHUB_WORKSPACE/Config/$WRT_CONFIG.txt" >> .config
-          [ -f "$GITHUB_WORKSPACE/Config/GENERAL.txt" ] && cat "$GITHUB_WORKSPACE/Config/GENERAL.txt" >> .config
-          if [ -f "$GITHUB_WORKSPACE/Config/PRIVATE.txt" ]; then
-            if [[ "$WRT_CONFIG" == "Xiaomi-AC2100" ]]; then
-              sed -E '/^(# )?CONFIG_PACKAGE_luci-(app|i18n)-openclash([-= ]|$)/d' \
-                "$GITHUB_WORKSPACE/Config/PRIVATE.txt" >> .config
-              printf '\n# CONFIG_PACKAGE_luci-app-openclash is not set\n' >> .config
-            else
-              cat "$GITHUB_WORKSPACE/Config/PRIVATE.txt" >> .config
-            fi
+          if [[ "$WRT_CONFIG" == "Xiaomi-AC2100" ]]; then
+            EXCLUDED_PACKAGES='ttyd|luci-(app|i18n)-ttyd[^=[:space:]]*|ddns-scripts[^=[:space:]]*|luci-(app|i18n)-ddns[^=[:space:]]*|luci-(app|i18n)-openclash[^=[:space:]]*'
+            for config in GENERAL PRIVATE; do
+              path="$GITHUB_WORKSPACE/Config/$config.txt"
+              if [[ -f "$path" ]]; then
+                sed -E "/^(# )?CONFIG_PACKAGE_(${EXCLUDED_PACKAGES})(=|[[:space:]])/d" "$path" >> .config
+              fi
+            done
+            printf '\n# CONFIG_PACKAGE_%s is not set\n' \
+              ttyd luci-app-ttyd ddns-scripts luci-app-ddns luci-app-openclash >> .config
+          else
+            [ -f "$GITHUB_WORKSPACE/Config/GENERAL.txt" ] && cat "$GITHUB_WORKSPACE/Config/GENERAL.txt" >> .config
+            [ -f "$GITHUB_WORKSPACE/Config/PRIVATE.txt" ] && cat "$GITHUB_WORKSPACE/Config/PRIVATE.txt" >> .config
           fi
 
           "$GITHUB_WORKSPACE/Scripts/Settings.sh"
@@ -173,15 +177,14 @@ jobs:
           if [[ "$WRT_CONFIG" == "Xiaomi-AC2100" ]]; then
             for setting in TARGET_ramips TARGET_ramips_mt7621 \
               TARGET_ramips_mt7621_DEVICE_xiaomi_mi-router-ac2100 \
-              PACKAGE_luci PACKAGE_openssh-server PACKAGE_luci-app-uhttpd \
-              PACKAGE_luci-app-ttyd PACKAGE_luci-app-ddns; do
+              PACKAGE_luci PACKAGE_luci-theme-bootstrap PACKAGE_openssh-server PACKAGE_luci-app-uhttpd; do
               grep -Fxq "CONFIG_${setting}=y" .config || {
                 echo "Required AC2100 setting missing after make defconfig: CONFIG_${setting}=y"
                 exit 1
               }
             done
-            if grep -Eq '^CONFIG_PACKAGE_luci-(app|i18n)-openclash[^=]*=[ym]$' .config; then
-              echo 'OpenClash must not be selected for Xiaomi AC2100.'
+            if grep -Eq "^CONFIG_PACKAGE_(${EXCLUDED_PACKAGES})=[ym]$" .config; then
+              echo 'OpenClash, TTYD and DDNS must not be selected for Xiaomi AC2100.'
               exit 1
             fi
           fi

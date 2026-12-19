@@ -8,12 +8,15 @@
 
 - [`padavanonly/immortalwrt-mt798x`](https://github.com/padavanonly/immortalwrt-mt798x)，分支 `openwrt-21.02`（Redmi AX6000）
 - [`hanwckf/immortalwrt-mt798x`](https://github.com/hanwckf/immortalwrt-mt798x)，分支 `openwrt-21.02`（Redmi AX6000）
-- [`padavanonly/immortalwrt-mt798x-6.6`](https://github.com/padavanonly/immortalwrt-mt798x-6.6)，分支 `openwrt-24.10-6.6`（Super Gateway S20P、Xiaomi AC2100）
+- [`padavanonly/immortalwrt-mt798x-6.6`](https://github.com/padavanonly/immortalwrt-mt798x-6.6)，分支 `openwrt-24.10-6.6`（Super Gateway S20P）
+- [`FmikGy/immortalwrt`](https://github.com/FmikGy/immortalwrt)，分支 `master`（Xiaomi AC2100）
 - `all`：同时编译两个 AX6000 上游、S20P 和小米 AC2100
 
 AX6000 与 S20P 编译都会先读取所选上游的 `defconfig/mt7986-ax6000.config`，继承相应的 MT7986 闭源 Wi-Fi、WED、WARP、HNAT 等配置，再清除上游预选设备并叠加本仓库对应的设备配置。S20P 使用独立的 `openwrt-24.10-6.6` 源码分支，不会套用 AX6000 的设备 profile。
 
-小米 AC2100 从同一个 6.6 上游选择 `ramips/mt7621`，使用自己的设备配置和 Wi-Fi 驱动，不加载 AX6000 的 MT7986 defconfig。继承相同的通用／私人配置，但不安装 OpenClash。
+小米 AC2100 从 `FmikGy/immortalwrt` 的 `master` 构建 `ramips/mt7621`（Linux 5.10），不加载 AX6000 的 MT7986 defconfig。沿用通用配置中的 OpenSSH、SFTP 和 uHTTPd，使用 Bootstrap，不安装 OpenClash、TTYD 或 DDNS。
+
+此上游的 AC2100 设备默认请求 1100 MHz 超频，有无法启动的风险。刷写前应备好已验证的原频固件和恢复方法。
 
 选择 `all` 时四个构建任务分别在独立 GitHub Actions Job 中运行，各自使用独立源码、缓存、Artifact 与 Release，不会互相覆盖。
 
@@ -89,7 +92,7 @@ S20P 上游设备定义已经启用 USB 3.0，并包含 eMMC、NVMe 与基础文
 - OpenSSH 配置允许 root 登录
 - 开启 SSH 密码认证
 
-同时保留 `uhttpd` / `uhttpd-mod-ubus` / `luci-app-uhttpd`、`ttyd` / `luci-app-ttyd` 与 `luci-app-ddns`。
+同时保留 `uhttpd` / `uhttpd-mod-ubus` / `luci-app-uhttpd`。小米 AC2100 不安装 `ttyd` / `luci-app-ttyd` 或 DDNS，其它设备不变。
 
 **注意：** OpenSSH 的 root 密码登录要求设备上的 root 已设置非空密码。请首次登录后立即设置强密码；不要将 SSH 密码登录直接暴露到公网。
 
