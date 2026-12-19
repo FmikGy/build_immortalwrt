@@ -1,8 +1,8 @@
 #!/bin/bash
 set -e
 
-# MT7986 设备软件包扩展入口。
-# OpenClash 每次构建均拉取官方 dev 分支最新提交；S20P 额外加入 UA3F 与 Aurora。
+# 设备软件包扩展入口。
+# 除小米 AC2100 外，OpenClash 每次构建均拉取官方 dev 分支最新提交。
 
 UPDATE_PACKAGE() {
     local PKG_NAME="$1"
@@ -59,7 +59,9 @@ INSTALL_UA3F_STABLE() {
     fi
 }
 
-UPDATE_PACKAGE "openclash" "vernesong/OpenClash" "dev" "pkg"
+if [[ "${WRT_CONFIG:-}" != "Xiaomi-AC2100" ]]; then
+    UPDATE_PACKAGE "openclash" "vernesong/OpenClash" "dev" "pkg"
+fi
 
 if [[ "${WRT_CONFIG:-}" == "Super-Gateway-S20P" ]]; then
     INSTALL_UA3F_STABLE || exit 1

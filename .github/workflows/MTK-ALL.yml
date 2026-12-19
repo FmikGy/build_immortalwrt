@@ -12,6 +12,7 @@ on:
           - padavanonly
           - hanwckf
           - s20p
+          - ac2100
           - all
       WRT_SSH:
         description: '编译前开启 SSH 调试'
@@ -51,6 +52,17 @@ jobs:
     uses: ./.github/workflows/WRT-CORE.yml
     with:
       WRT_CONFIG: Super-Gateway-S20P
+      WRT_SOURCE: padavanonly-6.6
+      WRT_REPO: https://github.com/padavanonly/immortalwrt-mt798x-6.6
+      WRT_BRANCH: openwrt-24.10-6.6
+      WRT_SSH: ${{ inputs.WRT_SSH }}
+    secrets: inherit
+
+  ac2100:
+    if: ${{ inputs.WRT_SOURCE == 'ac2100' || inputs.WRT_SOURCE == 'all' }}
+    uses: ./.github/workflows/WRT-CORE.yml
+    with:
+      WRT_CONFIG: Xiaomi-AC2100
       WRT_SOURCE: padavanonly-6.6
       WRT_REPO: https://github.com/padavanonly/immortalwrt-mt798x-6.6
       WRT_BRANCH: openwrt-24.10-6.6

@@ -1,6 +1,6 @@
-# ImmortalWrt CI：Redmi AX6000 + Super Gateway S20P
+# ImmortalWrt CI：Redmi AX6000 + Super Gateway S20P + Xiaomi AC2100
 
-用于 Redmi AX6000（MT7986）与 Super Gateway S20P（MT7986A）的 ImmortalWrt GitHub Actions 云编译。
+用于 Redmi AX6000（MT7986）、Super Gateway S20P（MT7986A）与小米 AC2100 黑色圆筒版（MT7621）的 ImmortalWrt 云编译。
 
 ## 上游源码
 
@@ -8,12 +8,14 @@
 
 - [`padavanonly/immortalwrt-mt798x`](https://github.com/padavanonly/immortalwrt-mt798x)，分支 `openwrt-21.02`（Redmi AX6000）
 - [`hanwckf/immortalwrt-mt798x`](https://github.com/hanwckf/immortalwrt-mt798x)，分支 `openwrt-21.02`（Redmi AX6000）
-- [`padavanonly/immortalwrt-mt798x-6.6`](https://github.com/padavanonly/immortalwrt-mt798x-6.6)，分支 `openwrt-24.10-6.6`（Super Gateway S20P）
-- `all`：同时编译以上两个 AX6000 上游与一个 S20P 上游
+- [`padavanonly/immortalwrt-mt798x-6.6`](https://github.com/padavanonly/immortalwrt-mt798x-6.6)，分支 `openwrt-24.10-6.6`（Super Gateway S20P、Xiaomi AC2100）
+- `all`：同时编译两个 AX6000 上游、S20P 和小米 AC2100
 
 AX6000 与 S20P 编译都会先读取所选上游的 `defconfig/mt7986-ax6000.config`，继承相应的 MT7986 闭源 Wi-Fi、WED、WARP、HNAT 等配置，再清除上游预选设备并叠加本仓库对应的设备配置。S20P 使用独立的 `openwrt-24.10-6.6` 源码分支，不会套用 AX6000 的设备 profile。
 
-选择 `all` 时三个构建任务分别在独立 GitHub Actions Job 中运行，各自使用独立源码、缓存、Artifact 与 Release，不会互相覆盖。
+小米 AC2100 从同一个 6.6 上游选择 `ramips/mt7621`，使用自己的设备配置和 Wi-Fi 驱动，不加载 AX6000 的 MT7986 defconfig。继承相同的通用／私人配置，但不安装 OpenClash。
+
+选择 `all` 时四个构建任务分别在独立 GitHub Actions Job 中运行，各自使用独立源码、缓存、Artifact 与 Release，不会互相覆盖。
 
 ## 固件布局
 
@@ -26,11 +28,13 @@ S20P 单独编译：
 
 - `supergateway_s20p`：Super Gateway S20P，生成该设备对应的 sysupgrade 固件
 
+小米 AC2100 仅编译 `xiaomi_mi-router-ac2100`（黑色圆筒版），不适用于红米 AC2100（白色六天线）。
+
 不同设备、不同分区布局的固件不要混用。刷写前请核对设备型号、U-Boot 与分区布局。
 
 ## LuCI 插件与主题
 
-所有设备继续加入：
+仅 Redmi AX6000 与 S20P 继续加入：
 
 - `luci-app-openclash`
 
@@ -143,7 +147,8 @@ CoreMark 上游包带有一次性首启任务：首次启动会安排在凌晨 4
 
 - 选择 `padavanonly` 或 `hanwckf` 编译 Redmi AX6000
 - 选择 `s20p` 编译 Super Gateway S20P
-- 选择 `all` 编译全部三个目标
+- 选择 `ac2100` 只编译小米 AC2100（黑色圆筒版）
+- 选择 `all` 编译全部四个目标
 
 需要调试时可开启 SSH。
 
@@ -152,8 +157,9 @@ CoreMark 上游包带有一次性首启任务：首次启动会安排在凌晨 4
 - `Config/Redmi-AX6000.txt`：Redmi AX6000 双布局设备选择
 - `Config/Super-Gateway-S20P.txt`：Super Gateway S20P / Filogic 设备、LuCI 插件、UA3F、WireGuard、Bash、iperf3、CoreMark、mmc-utils、NVMe、简体中文与 USB 驱动配置
 - `Config/GENERAL.txt`：通用构建配置，包括 OpenSSH、uHTTPd、TTYD、DDNS 等
-- `Config/PRIVATE.txt`：通用私人插件选择，目前为 OpenClash
-- `Scripts/Packages.sh`：每次构建拉取最新 OpenClash dev；S20P 额外获取 UA3F 最新正式版与 Aurora app/theme
+- `Config/Xiaomi-AC2100.txt`：小米 AC2100 的 MT7621 设备选择
+- `Config/PRIVATE.txt`：通用私人插件选择，AC2100 排除 OpenClash
+- `Scripts/Packages.sh`：AX6000 与 S20P 每次拉取最新 OpenClash dev；S20P 额外获取 UA3F 最新正式版与 Aurora app/theme
 - `Scripts/Download-Mihomo.sh`：S20P 每次构建时下载、校验并预装官方最新稳定版 Mihomo ARM64 内核
 - `Scripts/Handles.sh`：源码修正扩展
 - `Scripts/Settings.sh`：OpenSSH root 登录、S20P Bash 默认登录 Shell、简体中文默认语言与 opkg 北大镜像设置
