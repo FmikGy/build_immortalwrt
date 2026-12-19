@@ -157,7 +157,7 @@ jobs:
 
           cat "$GITHUB_WORKSPACE/Config/$WRT_CONFIG.txt" >> .config
           if [[ "$WRT_CONFIG" == "Xiaomi-AC2100" ]]; then
-            EXCLUDED_PACKAGES='ttyd|luci-(app|i18n)-ttyd[^=[:space:]]*|ddns-scripts[^=[:space:]]*|luci-(app|i18n)-ddns[^=[:space:]]*|luci-(app|i18n)-openclash[^=[:space:]]*'
+            EXCLUDED_PACKAGES='luci-(app|i18n)-uhttpd[^=[:space:]]*|luci-(app|i18n)-mwan3helper[^=[:space:]]*|ttyd|luci-(app|i18n)-ttyd[^=[:space:]]*|ddns-scripts[^=[:space:]]*|luci-(app|i18n)-ddns[^=[:space:]]*|luci-(app|i18n)-openclash[^=[:space:]]*'
             for config in GENERAL PRIVATE; do
               path="$GITHUB_WORKSPACE/Config/$config.txt"
               if [[ -f "$path" ]]; then
@@ -165,6 +165,7 @@ jobs:
               fi
             done
             printf '\n# CONFIG_PACKAGE_%s is not set\n' \
+              luci-app-uhttpd luci-app-mwan3helper luci-app-mwan3helper-chinaroute \
               ttyd luci-app-ttyd ddns-scripts luci-app-ddns luci-app-openclash >> .config
           else
             [ -f "$GITHUB_WORKSPACE/Config/GENERAL.txt" ] && cat "$GITHUB_WORKSPACE/Config/GENERAL.txt" >> .config
@@ -177,14 +178,15 @@ jobs:
           if [[ "$WRT_CONFIG" == "Xiaomi-AC2100" ]]; then
             for setting in TARGET_ramips TARGET_ramips_mt7621 \
               TARGET_ramips_mt7621_DEVICE_xiaomi_mi-router-ac2100 \
-              PACKAGE_luci PACKAGE_luci-theme-bootstrap PACKAGE_openssh-server PACKAGE_luci-app-uhttpd; do
+              PACKAGE_luci PACKAGE_luci-theme-bootstrap PACKAGE_openssh-server \
+              PACKAGE_uhttpd PACKAGE_uhttpd-mod-ubus; do
               grep -Fxq "CONFIG_${setting}=y" .config || {
                 echo "Required AC2100 setting missing after make defconfig: CONFIG_${setting}=y"
                 exit 1
               }
             done
             if grep -Eq "^CONFIG_PACKAGE_(${EXCLUDED_PACKAGES})=[ym]$" .config; then
-              echo 'OpenClash, TTYD and DDNS must not be selected for Xiaomi AC2100.'
+              echo 'An excluded AC2100 package was selected (uHTTPd LuCI settings, MWAN3 Helper, OpenClash, TTYD or DDNS).'
               exit 1
             fi
           fi

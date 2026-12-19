@@ -92,7 +92,7 @@ S20P 上游设备定义已经启用 USB 3.0，并包含 eMMC、NVMe 与基础文
 - OpenSSH 配置允许 root 登录
 - 开启 SSH 密码认证
 
-同时保留 `uhttpd` / `uhttpd-mod-ubus` / `luci-app-uhttpd`。小米 AC2100 不安装 `ttyd` / `luci-app-ttyd` 或 DDNS，其它设备不变。
+所有设备保留 `uhttpd` 和 `uhttpd-mod-ubus` 供 LuCI 使用。小米 AC2100 不安装 uHTTPd 专用设置页（`luci-app-uhttpd`）、MWAN3 Helper、TTYD 或 DDNS，其它设备不变。
 
 **注意：** OpenSSH 的 root 密码登录要求设备上的 root 已设置非空密码。请首次登录后立即设置强密码；不要将 SSH 密码登录直接暴露到公网。
 
