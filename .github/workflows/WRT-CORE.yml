@@ -319,11 +319,28 @@ jobs:
               throw new Error('Publishing was not verified; existing releases left untouched.');
             }
             async function tagMatches(name, sha) {
-              let ref = (await github.rest.git.getRef({ ...scope, ref: 'tags/' + name })).data.object;
-              for (let i = 0; ref.type === 'tag' && i < 5; i++) {
-                ref = (await github.rest.git.getTag({ ...scope, tag_sha: ref.sha })).data.object;
+              const waits = [0, 1000, 2000, 4000, 8000, 16000];
+              for (const delay of waits) {
+                if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+                try {
+                  // Keep the tags/ namespace structural; only encode the tag name.
+                  const { data } = await github.request('GET /repos/{owner}/{repo}/git/ref/tags/{tag}', {
+                    ...scope, tag: name
+                  });
+                  if (data.ref !== 'refs/tags/' + name || !data.object) return false;
+                  let ref = data.object;
+                  for (let i = 0; ref.type === 'tag' && i < 5; i++) {
+                    ref = (await github.rest.git.getTag({ ...scope, tag_sha: ref.sha })).data.object;
+                  }
+                  return ref.type === 'commit' && ref.sha === sha;
+                } catch (error) {
+                  if (error.status !== 404) throw error;
+                  if (delay === waits[waits.length - 1]) {
+                    throw new Error(`Git tag "${name}" is not visible after retries; existing releases left untouched.`, { cause: error });
+                  }
+                  core.info(`Git tag "${name}" is not visible yet; retrying.`);
+                }
               }
-              return ref.type === 'commit' && ref.sha === sha;
             }
             if (!(await tagMatches(tag, context.sha))) {
               throw new Error('Published tag does not match the build checkout; existing releases left untouched.');
