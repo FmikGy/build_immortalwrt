@@ -179,12 +179,17 @@ jobs:
             for setting in TARGET_ramips TARGET_ramips_mt7621 \
               TARGET_ramips_mt7621_DEVICE_xiaomi_mi-router-ac2100 \
               PACKAGE_luci PACKAGE_luci-theme-bootstrap PACKAGE_openssh-server \
+              PACKAGE_openssh-keygen PACKAGE_openssh-sftp-server \
               PACKAGE_uhttpd PACKAGE_uhttpd-mod-ubus; do
               grep -Fxq "CONFIG_${setting}=y" .config || {
                 echo "Required AC2100 setting missing after make defconfig: CONFIG_${setting}=y"
                 exit 1
               }
             done
+            if grep -Eq '^CONFIG_PACKAGE_dropbear=[ym]$' .config; then
+              echo 'AC2100 must use OpenSSH instead of Dropbear.'
+              exit 1
+            fi
             if grep -Eq "^CONFIG_PACKAGE_(${EXCLUDED_PACKAGES})=[ym]$" .config; then
               echo 'An excluded AC2100 package was selected (uHTTPd LuCI settings, MWAN3 Helper, OpenClash, TTYD or DDNS).'
               exit 1

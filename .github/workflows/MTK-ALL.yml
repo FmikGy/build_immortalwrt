@@ -63,8 +63,8 @@ jobs:
     uses: ./.github/workflows/WRT-CORE.yml
     with:
       WRT_CONFIG: Xiaomi-AC2100
-      WRT_SOURCE: fmikgy
-      WRT_REPO: https://github.com/FmikGy/immortalwrt
-      WRT_BRANCH: master
+      WRT_SOURCE: fmikgy-24.10
+      WRT_REPO: https://github.com/FmikGy/immortalwrt-24.10
+      WRT_BRANCH: openwrt-24.10
       WRT_SSH: ${{ inputs.WRT_SSH }}
     secrets: inherit
