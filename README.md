@@ -8,10 +8,10 @@
 
 | 机型 | 平台 | 上游源码 / 分支 | 构建入口 |
 | --- | --- | --- | --- |
-| Redmi AX6000 | MT7986 | [padavanonly/immortalwrt-mt798x](https://github.com/padavanonly/immortalwrt-mt798x) · `openwrt-21.02` | MTK-ALL · `padavanonly` |
-| Redmi AX6000 | MT7986 | [hanwckf/immortalwrt-mt798x](https://github.com/hanwckf/immortalwrt-mt798x) · `openwrt-21.02` | MTK-ALL · `hanwckf` |
-| Super Gateway S20P | MT7986A / Filogic | [padavanonly/immortalwrt-mt798x-6.6](https://github.com/padavanonly/immortalwrt-mt798x-6.6) · `openwrt-24.10-6.6` | MTK-ALL · `s20p` |
-| 小米 AC2100（黑色圆筒） | MT7621 | [FmikGy/immortalwrt-24.10](https://github.com/FmikGy/immortalwrt-24.10) · `openwrt-24.10` | MTK-ALL · `ac2100` |
+| Redmi AX6000 | MT7986 | [padavanonly/immortalwrt-mt798x](https://github.com/padavanonly/immortalwrt-mt798x) · `openwrt-21.02` | MTK-ALL · Redmi AX6000 - padavanonly (21.02) |
+| Redmi AX6000 | MT7986 | [hanwckf/immortalwrt-mt798x](https://github.com/hanwckf/immortalwrt-mt798x) · `openwrt-21.02` | MTK-ALL · Redmi AX6000 - hanwckf (21.02) |
+| Super Gateway S20P | MT7986A / Filogic | [padavanonly/immortalwrt-mt798x-6.6](https://github.com/padavanonly/immortalwrt-mt798x-6.6) · `openwrt-24.10-6.6` | MTK-ALL · Super Gateway S20P - padavanonly (6.6) |
+| 小米 AC2100（黑色圆筒） | MT7621 | [FmikGy/immortalwrt-24.10](https://github.com/FmikGy/immortalwrt-24.10) · `openwrt-24.10` | MTK-ALL · 小米 AC2100（黑色圆筒）- FmikGy (24.10) |
 | Link NN6000 V2 | IPQ60XX | [VIKINGYFY/immortalwrt](https://github.com/VIKINGYFY/immortalwrt) · `main` | QCA-ALL · `nn6000v2` 分支 |
 
 仓库的 `main` 分支负责编译前三种 MTK 机型；[nn6000v2](https://github.com/FmikGy/build_immortalwrt/tree/nn6000v2) 分支专用于 NN6000 V2。每次构建浅克隆指定源码分支当时的最新提交。使用个人 fork 的构建跟踪 fork 的最新状态，不会自动将官方上游未同步的变更合并进 fork。
@@ -22,10 +22,11 @@
 
 打开 [Actions → MTK-ALL](https://github.com/FmikGy/build_immortalwrt/actions/workflows/MTK-ALL.yml)，点击 **Run workflow**，选择 `main` 分支及以下构建目标：
 
-- `padavanonly` / `hanwckf`：编译对应上游的 Redmi AX6000。
-- `s20p`：编译 Super Gateway S20P。
-- `ac2100`：编译小米 AC2100（24.10）。
-- `all`：并行执行上述四个 MTK 构建任务，不包含 NN6000 V2。
+- **Redmi AX6000 - padavanonly (21.02)**：AX6000，padavanonly 上游。
+- **Redmi AX6000 - hanwckf (21.02)**：AX6000，hanwckf 上游。
+- **Super Gateway S20P - padavanonly (6.6)**：S20P。
+- **小米 AC2100（黑色圆筒）- FmikGy (24.10)**：小米 AC2100（24.10）。
+- **全部 MTK 设备（4 个构建任务）**：并行执行上述四个 MTK 构建任务，不包含 NN6000 V2。
 - `WRT_SSH`：可选的编译前 SSH 调试开关。
 
 ### Qualcomm：NN6000 V2
@@ -33,7 +34,7 @@
 打开 [Actions → QCA-ALL](https://github.com/FmikGy/build_immortalwrt/actions/workflows/QCA-ALL.yml)，点击 **Run workflow**。
 
 1. **将 Use workflow from 切换为 `nn6000v2`**。默认 `main` 上的 QCA-ALL 仅提示选择分支，不执行固件构建。
-2. 正常构建同时输出 Wi-Fi 与无 Wi-Fi 两版。
+2. 选择固件版本：**Wi-Fi + 无 Wi-Fi（两版）**（默认）、**仅 Wi-Fi 版** 或 **仅无 Wi-Fi 版**。
 3. 勾选 `TEST` 只生成配置文件，不编译或发布固件；可在 Artifacts 下载。
 4. 可通过 `PACKAGE` 追加自定义 Kconfig 选项，多个选项用字面量 `\n` 隔开。
 

@@ -1,21 +1,22 @@
-name: MTK-ALL
+name: MTK-ALL | AX6000 / S20P / AC2100
+run-name: ${{ inputs.WRT_SOURCE }}
 
 on:
   workflow_dispatch:
     inputs:
       WRT_SOURCE:
-        description: '选择编译目标 / 上游源码'
+        description: '设备 / 上游源码（请选择要编译的机型）'
         required: true
-        default: 'padavanonly'
+        default: 'Redmi AX6000 - padavanonly (21.02)'
         type: choice
         options:
-          - padavanonly
-          - hanwckf
-          - s20p
-          - ac2100
-          - all
+          - 'Redmi AX6000 - padavanonly (21.02)'
+          - 'Redmi AX6000 - hanwckf (21.02)'
+          - 'Super Gateway S20P - padavanonly (6.6)'
+          - '小米 AC2100（黑色圆筒）- FmikGy (24.10)'
+          - '全部 MTK 设备（4 个构建任务）'
       WRT_SSH:
-        description: '编译前开启 SSH 调试'
+        description: '开启 SSH 编译调试（通常不需要）'
         required: false
         default: false
         type: boolean
@@ -26,7 +27,7 @@ permissions:
 
 jobs:
   padavanonly:
-    if: ${{ inputs.WRT_SOURCE == 'padavanonly' || inputs.WRT_SOURCE == 'all' }}
+    if: ${{ inputs.WRT_SOURCE == 'Redmi AX6000 - padavanonly (21.02)' || inputs.WRT_SOURCE == '全部 MTK 设备（4 个构建任务）' }}
     uses: ./.github/workflows/WRT-CORE.yml
     with:
       WRT_CONFIG: Redmi-AX6000
@@ -37,7 +38,7 @@ jobs:
     secrets: inherit
 
   hanwckf:
-    if: ${{ inputs.WRT_SOURCE == 'hanwckf' || inputs.WRT_SOURCE == 'all' }}
+    if: ${{ inputs.WRT_SOURCE == 'Redmi AX6000 - hanwckf (21.02)' || inputs.WRT_SOURCE == '全部 MTK 设备（4 个构建任务）' }}
     uses: ./.github/workflows/WRT-CORE.yml
     with:
       WRT_CONFIG: Redmi-AX6000
@@ -48,7 +49,7 @@ jobs:
     secrets: inherit
 
   s20p:
-    if: ${{ inputs.WRT_SOURCE == 's20p' || inputs.WRT_SOURCE == 'all' }}
+    if: ${{ inputs.WRT_SOURCE == 'Super Gateway S20P - padavanonly (6.6)' || inputs.WRT_SOURCE == '全部 MTK 设备（4 个构建任务）' }}
     uses: ./.github/workflows/WRT-CORE.yml
     with:
       WRT_CONFIG: Super-Gateway-S20P
@@ -59,7 +60,7 @@ jobs:
     secrets: inherit
 
   ac2100:
-    if: ${{ inputs.WRT_SOURCE == 'ac2100' || inputs.WRT_SOURCE == 'all' }}
+    if: ${{ inputs.WRT_SOURCE == '小米 AC2100（黑色圆筒）- FmikGy (24.10)' || inputs.WRT_SOURCE == '全部 MTK 设备（4 个构建任务）' }}
     uses: ./.github/workflows/WRT-CORE.yml
     with:
       WRT_CONFIG: Xiaomi-AC2100
