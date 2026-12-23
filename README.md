@@ -1,176 +1,124 @@
-# ImmortalWrt CI：Redmi AX6000 + Super Gateway S20P + Xiaomi AC2100
+# ImmortalWrt 固件云编译
 
-用于 Redmi AX6000（MT7986）、Super Gateway S20P（MT7986A）与小米 AC2100 黑色圆筒版（MT7621）的 ImmortalWrt 云编译。
+基于 GitHub Actions 的个人 ImmortalWrt 固件构建仓库，面向 MediaTek 与 Qualcomm 路由器。按机型定制软件包、自动跟踪指定源码分支，并在构建成功后发布固件。
 
-## 上游源码
+[**下载固件 Releases**](https://github.com/FmikGy/build_immortalwrt/releases) · [**开始构建 Actions**](https://github.com/FmikGy/build_immortalwrt/actions)
 
-当前支持在 Actions 中选择：
+## 支持设备
 
-- [`padavanonly/immortalwrt-mt798x`](https://github.com/padavanonly/immortalwrt-mt798x)，分支 `openwrt-21.02`（Redmi AX6000）
-- [`hanwckf/immortalwrt-mt798x`](https://github.com/hanwckf/immortalwrt-mt798x)，分支 `openwrt-21.02`（Redmi AX6000）
-- [`padavanonly/immortalwrt-mt798x-6.6`](https://github.com/padavanonly/immortalwrt-mt798x-6.6)，分支 `openwrt-24.10-6.6`（Super Gateway S20P）
-- [`FmikGy/immortalwrt-24.10`](https://github.com/FmikGy/immortalwrt-24.10)，分支 `openwrt-24.10`（Xiaomi AC2100）
-- `all`：同时编译两个 AX6000 上游、S20P 和小米 AC2100
+| 机型 | 平台 | 上游源码 / 分支 | 构建入口 |
+| --- | --- | --- | --- |
+| Redmi AX6000 | MT7986 | [padavanonly/immortalwrt-mt798x](https://github.com/padavanonly/immortalwrt-mt798x) · `openwrt-21.02` | MTK-ALL · `padavanonly` |
+| Redmi AX6000 | MT7986 | [hanwckf/immortalwrt-mt798x](https://github.com/hanwckf/immortalwrt-mt798x) · `openwrt-21.02` | MTK-ALL · `hanwckf` |
+| Super Gateway S20P | MT7986A / Filogic | [padavanonly/immortalwrt-mt798x-6.6](https://github.com/padavanonly/immortalwrt-mt798x-6.6) · `openwrt-24.10-6.6` | MTK-ALL · `s20p` |
+| 小米 AC2100（黑色圆筒） | MT7621 | [FmikGy/immortalwrt-24.10](https://github.com/FmikGy/immortalwrt-24.10) · `openwrt-24.10` | MTK-ALL · `ac2100` |
+| Link NN6000 V2 | IPQ60XX | [VIKINGYFY/immortalwrt](https://github.com/VIKINGYFY/immortalwrt) · `main` | QCA-ALL · `nn6000v2` 分支 |
 
-AX6000 与 S20P 编译都会先读取所选上游的 `defconfig/mt7986-ax6000.config`，继承相应的 MT7986 闭源 Wi-Fi、WED、WARP、HNAT 等配置，再清除上游预选设备并叠加本仓库对应的设备配置。S20P 使用独立的 `openwrt-24.10-6.6` 源码分支，不会套用 AX6000 的设备 profile。
+仓库的 `main` 分支负责编译前三种 MTK 机型；[nn6000v2](https://github.com/FmikGy/build_immortalwrt/tree/nn6000v2) 分支专用于 NN6000 V2。每次构建浅克隆指定源码分支当时的最新提交。使用个人 fork 的构建跟踪 fork 的最新状态，不会自动将官方上游未同步的变更合并进 fork。
 
-小米 AC2100 从 `FmikGy/immortalwrt-24.10` 的 `openwrt-24.10` 最新提交构建 `ramips/mt7621`（Linux 6.6），不加载 AX6000 的 MT7986 defconfig。沿用 OpenSSH、SFTP 和 uHTTPd 服务，使用 Bootstrap，不安装 uHTTPd 专用设置页、MWAN3 Helper、OpenClash、TTYD 或 DDNS。
+## 快速开始
 
-新上游使用 firewall4/nftables 与 mt76 Wi-Fi 驱动，原 5.10 上游的 HNAT 及超频方案不直接继承；不代表硬件加速已实机验证。24.10 固件使用独立 `fmikgy-24.10` Release 标识，不清理旧 `fmikgy`（5.10）固件。跨版本刷写前须确认当前系统、分区布局和可用的恢复方法。
+### MediaTek：AX6000 / S20P / AC2100
 
-选择 `all` 时四个构建任务分别在独立 GitHub Actions Job 中运行，各自使用独立源码、缓存、Artifact 与 Release，不会互相覆盖。
+打开 [Actions → MTK-ALL](https://github.com/FmikGy/build_immortalwrt/actions/workflows/MTK-ALL.yml)，点击 **Run workflow**，选择 `main` 分支及以下构建目标：
 
-## 固件布局
+- `padavanonly` / `hanwckf`：编译对应上游的 Redmi AX6000。
+- `s20p`：编译 Super Gateway S20P。
+- `ac2100`：编译小米 AC2100（24.10）。
+- `all`：并行执行上述四个 MTK 构建任务，不包含 NN6000 V2。
+- `WRT_SSH`：可选的编译前 SSH 调试开关。
 
-Redmi AX6000 上游同时编译：
+### Qualcomm：NN6000 V2
 
-- `xiaomi_redmi-router-ax6000`：普通布局
-- `xiaomi_redmi-router-ax6000-stock`：stock 原厂分区布局
+打开 [Actions → QCA-ALL](https://github.com/FmikGy/build_immortalwrt/actions/workflows/QCA-ALL.yml)，点击 **Run workflow**。
 
-S20P 单独编译：
+1. **将 Use workflow from 切换为 `nn6000v2`**。默认 `main` 上的 QCA-ALL 仅提示选择分支，不执行固件构建。
+2. 正常构建同时输出 Wi-Fi 与无 Wi-Fi 两版。
+3. 勾选 `TEST` 只生成配置文件，不编译或发布固件；可在 Artifacts 下载。
+4. 可通过 `PACKAGE` 追加自定义 Kconfig 选项，多个选项用字面量 `\n` 隔开。
 
-- `supergateway_s20p`：Super Gateway S20P，生成该设备对应的 sysupgrade 固件
+自建仓库如需发布 NN6000 V2 固件，请在 Settings → Secrets and variables → Actions 添加仓库 Secret `WRT_RELEASE_TOKEN`。使用仅授权该仓库的 fine-grained PAT，授予 Contents 和 Workflows 读写权限。不要把 Token 写进配置或日志。编译产物会先保存为 Artifact，再单独发布。
 
-小米 AC2100 仅编译 `xiaomi_mi-router-ac2100`（黑色圆筒版），不适用于红米 AC2100（白色六天线）。
+## 个性化固件
 
-不同设备、不同分区布局的固件不要混用。刷写前请核对设备型号、U-Boot 与分区布局。
+各机型以对应上游的软件包和设备配置为基础，以下列出本仓库主动设置的主要功能；完整软件包以实际构建的 `.config` 与 manifest 为准。
 
-## LuCI 插件与主题
+### Redmi AX6000
 
-仅 Redmi AX6000 与 S20P 继续加入：
+- 分别采用 padavanonly 与 hanwckf 源码，继承各自的 MT7986 defconfig（闭源 Wi-Fi、WED/WARP/HNAT 等上游配置）。
+- 同时选中普通布局 `xiaomi_redmi-router-ax6000` 和原厂 stock 布局 `xiaomi_redmi-router-ax6000-stock`。
+- OpenClash、DDNS、TTYD、uHTTPd 服务及设置页、OpenSSH/SFTP。
 
-- `luci-app-openclash`
+### Super Gateway S20P
 
-OpenClash 源码来自 [`vernesong/OpenClash`](https://github.com/vernesong/OpenClash) 的 `dev` 分支。每次编译都会重新浅克隆该分支最新提交，不使用 feeds 中的旧副本；Actions 日志与 Release 会记录实际提交号。
+- 设备：`supergateway_s20p`，内核系列 Linux 6.6，独立设备配置。
+- 界面：Aurora 主题及设置页，LuCI 简体中文，默认 LAN 地址 `192.168.1.1`。
+- 网络：OpenClash、UA3F、SmartDNS、WireGuard、UPnP、DDNS、防火墙。
+- 文件与存储：DiskMan、Dockerman、FileBrowser Go、Samba 4、VSFTPD；eMMC/NVMe、USB 存储、ext4/FAT/exFAT/NTFS3/Btrfs/F2FS。
+- 外设：USB 网卡（ASIX、RTL8152/8153/8156、AQC111）、Android/iPhone 网络共享、QMI/MBIM modem、常见 USB 转串口驱动。
+- 系统：OpenSSH/SFTP、TTYD、root 默认交互 Shell 为 Bash；保留 BusyBox ash 作为 `/bin/sh`。
+- 工具：iperf3、四线程 CoreMark（O3）、mmc-utils、nvme-cli、usbutils、parted、smartmontools。
 
-S20P 每次编译都会查询 [MetaCubeX/Mihomo](https://github.com/MetaCubeX/mihomo) 的 GitHub Latest Release（仅正式稳定版），自动下载对应版本的 `mihomo-linux-arm64-<版本号>.gz`，校验 GitHub Release API 提供的 SHA-256，解压并预装为 `/etc/openclash/core/clash_meta`。Actions / Release 说明会记录实际打包的 Mihomo 版本；无需手动更新版本号。此方案关闭 OpenClash 自带的旧核心下载选项，避免覆盖官方最新内核。构建服务器需要能够访问 `api.github.com` 和 `github.com`；若官方 Release 或下载不可用，构建会报错，不会静默退回旧内核。
+### 小米 AC2100（黑色圆筒）
 
-S20P 额外加入：
+- 设备：`xiaomi_mi-router-ac2100`（`ramips/mt7621`），**不是红米 AC2100**。
+- 源码：个人 24.10 fork，Linux 6.6；使用 mt76 无线驱动与 firewall4/nftables，配置中包含 `kmod-nft-offload`。
+- 保留 LuCI（Bootstrap）、OpenSSH/SFTP、`uhttpd`、`uhttpd-mod-ubus`。
+- 不安装 OpenClash、TTYD、DDNS、MWAN3 Helper，也不安装 uHTTPd 专用 LuCI 设置页（`luci-app-uhttpd`）。
+- 当前 fork 含 [AC2100 1100 MHz 超频补丁](https://github.com/FmikGy/immortalwrt-24.10/commit/5fef5e3697deef5012b3fc479f617e8a2e76545b)，相较原厂 880 MHz 提高 25%。仅在满足时钟条件时设置 CPU PLL，否则保留 bootloader 频率；实际稳定性尚需实机验证。
+- 24.10 与旧版 Linux 5.10 固件使用不同 Release 标识（`fmikgy-24.10` 与 `fmikgy`）；旧固件不会因编译 24.10 被清理。不能假定跨版本配置或旧 HNAT 实现兼容。
 
-- `luci-app-aurora-config`
-- `luci-theme-aurora`
-- `luci-app-ddns`
-- `luci-app-diskman`
-- `luci-app-dockerman`
-- `luci-app-filebrowser-go`
-- `luci-app-firewall`
-- `luci-app-package-manager`
-- `luci-app-samba4`
-- `luci-app-smartdns`
-- `luci-app-ttyd`
-- `luci-app-uhttpd`
-- `luci-app-upnp`
-- `luci-app-vsftpd`
-- `ua3f`：官方最新正式版 UA3F，包含 LuCI 管理页面及简体中文翻译
-- `kmod-nft-queue`、`kmod-nft-tproxy`：UA3F 在 nftables 下使用的内核模块
-- `kmod-wireguard`、`wireguard-tools`、`luci-proto-wireguard`：WireGuard 内核、工具及 LuCI 网络协议支持
+### Link NN6000 V2
 
-UA3F 官方仓库将 LuCI 页面集成在 `ua3f` 包中，不需要额外的 `luci-app-ua3f`。每次构建通过 GitHub Latest Release 获取官方正式版并检出实际标签；查询或下载失败时停止构建，不回退到开发分支。WireGuard 通过 LuCI「网络 → 接口」添加 WireGuard 接口。
+- 设备：`link_nn6000-v2`（`qualcommax/ipq60xx`）；Wi-Fi 与无 Wi-Fi 两版分别独立发布。
+- 界面：Aurora 主题及设置页，简体中文。默认管理地址 `192.168.1.1`。
+- 网络：OpenClash、UA3F、SmartDNS、WireGuard、UPnP、DDNS。
+- 频率控制：`cpufreq`、`luci-app-cpufreq`。
+- 存储：Dockerman、DiskMan、FileBrowser Go、Samba 4、VSFTPD，USB 存储及常用文件系统驱动。
+- 外设：USB 网卡、手机网络共享、蜂窝 modem 等。
+- 系统：OpenSSH/SFTP、TTYD、uHTTPd、Node.js 22 + npm、iperf3、htop、nano。
+- 显式排除 HomeProxy、自动重启、GECOOS AC、Mini Disk Manager、Partexp、WolUltra 和 Dropbear。
 
-Aurora 两个软件包分别来自 [`eamonxg/luci-app-aurora-config`](https://github.com/eamonxg/luci-app-aurora-config) 与 [`eamonxg/luci-theme-aurora`](https://github.com/eamonxg/luci-theme-aurora) 的 `master` 分支。它们只在 S20P 构建时克隆，不会改变现有 AX6000 固件的软件包集合。
+## 软件包与版本策略
 
-S20P 默认 LuCI 语言设为简体中文，并选择 Aurora 主题；各个已提供简体中文翻译的 LuCI 应用也会一并安装翻译包。 S20P 首次启动时会将 LAN 默认地址设为 `192.168.1.1`，子网掩码、DHCP 与 WAN 设置保持上游默认；该 UCI 默认脚本只执行一次。
+- **OpenClash**：AX6000 和 S20P 跟踪 [官方 dev 分支](https://github.com/vernesong/OpenClash)，重新获取源码，不锁定旧版本。
+- **Mihomo**：S20P 从 [MetaCubeX/Mihomo](https://github.com/MetaCubeX/mihomo/releases/latest) 获取最新正式版 ARM64 内核，验证 SHA-256 后预装至 OpenClash；下载或校验失败时停止构建。
+- **UA3F**：S20P 与 NN6000 V2 跟踪 [SunBK201/UA3F 最新正式版](https://github.com/SunBK201/UA3F/releases/latest)，不使用预发布版或固定旧版本；官方包 `ua3f` 自带 LuCI 页面。
+- **Aurora**：S20P 从 [luci-theme-aurora](https://github.com/eamonxg/luci-theme-aurora) 与 [luci-app-aurora-config](https://github.com/eamonxg/luci-app-aurora-config) 获取源码。
+- MTK 固件首次启动尝试将 opkg 软件源的 ImmortalWrt 官方或 vsean 地址替换为北大 ImmortalWrt 镜像，保留备份文件。
 
-## S20P USB 与存储支持
+## Release 与缓存管理
 
-S20P 上游设备定义已经启用 USB 3.0，并包含 eMMC、NVMe 与基础文件系统支持。本仓库在此基础上额外选择常用 USB 外设驱动：
-
-- USB 存储：USB Mass Storage、UAS
-- 文件系统：ext4、FAT/VFAT、exFAT、NTFS3、Btrfs、F2FS
-- USB 网卡 / 网络共享：CDC Ethernet、CDC-NCM、RNDIS、QMI、MBIM、iPhone tethering、ASIX、RTL8152/8153/8156、AQC111
-- USB 蜂窝 modem / 串口：Option、WWAN、Qualcomm、Sierra Wireless、CH341、FTDI、CP210x
-- 存储工具：block-mount、usbutils、parted、smartmontools、e2fsprogs、dosfstools
-
-实际可用性仍取决于 USB 设备芯片、USB 线材、供电与驱动支持；驱动预装不代表每一种外设都经过实机验证。
-
-## 系统与 SSH
-
-所有构建统一使用 OpenSSH 替代 Dropbear：
-
-- 安装 `openssh-server`、`openssh-keygen`、`openssh-sftp-server`
-- 禁用 `dropbear`
-- OpenSSH 配置允许 root 登录
-- 开启 SSH 密码认证
-
-所有设备保留 `uhttpd` 和 `uhttpd-mod-ubus` 供 LuCI 使用。小米 AC2100 不安装 uHTTPd 专用设置页（`luci-app-uhttpd`）、MWAN3 Helper、TTYD 或 DDNS，其它设备不变。
-
-**注意：** OpenSSH 的 root 密码登录要求设备上的 root 已设置非空密码。请首次登录后立即设置强密码；不要将 SSH 密码登录直接暴露到公网。
-
-## M.2 PCIe NVMe SSD
-
-S20P 上游 `supergateway_s20-common` 设备 profile 已包含 `kmod-nvme`，设备树也启用了 PCIe 控制器。S20P 固件显式选择 `kmod-nvme` 并增加 `nvme-cli` 用户空间工具；其依赖的 `libnvme` / `libjson-c` 由软件包依赖自动带入。
-
-常用命令：
-```sh
-nvme list
-nvme id-ctrl /dev/nvme0
-nvme smart-log /dev/nvme0
-```
-
-NVMe 分区可通过现有的 `parted` 管理，文件系统和挂载由已有的 ext4 / F2FS / FAT / NTFS3 / Btrfs 驱动及 `block-mount` 处理。注意：NVMe 驱动只能支持 PCIe/NVMe 模式的 M.2 SSD；若安装的是 SATA 协议 M.2 SSD，则需要 SATA/AHCI 控制器支持，不能由 `kmod-nvme` 驱动。
-
-## MMC / eMMC / SD 卡管理
-
-S20P 加入 ImmortalWrt 24.10 feed 中的 `mmc-utils`，安装命令为 `/sbin/mmc`。它是 MMC 子系统的用户空间管理工具，不是 LuCI 图形插件；用于读取 eMMC EXT_CSD 信息、查看设备能力，以及执行受支持的 MMC/SD 管理操作。S20P 设备配置已由上游提供 MMC 内核支持。
-
-例如查看 eMMC 的 EXT_CSD：
-```sh
-mmc extcsd read /dev/mmcblk0
-```
-
-注意：`mmc-utils` 中部分写入、擦除、sanitize、boot 分区配置和写保护命令会直接修改存储设备，可能造成数据丢失或设备无法启动。执行前必须确认设备节点和命令参数；不要对不确定的设备运行破坏性操作。
-
-## Shell 与性能测试
-
-S20P 单独安装 GNU Bash 5.2.37，并将 root 在 `/etc/passwd` 中的登录 Shell 设为 `/bin/bash`。因此 OpenSSH 登录以及 TTYD 默认的 `/bin/login` 都会进入 Bash。BusyBox ash 仍保留，`/bin/sh` 不变，OpenWrt 的启动脚本继续使用 ash；Redmi AX6000 不受影响。
-
-同时加入：
-
-- `iperf3`：标准版网络吞吐量测试工具。服务端运行 `iperf3 -s`；客户端运行 `iperf3 -c <服务端IP>`。
-- `coremark`：CPU 整数性能基准，启用 `-O3` 和 4 线程（对应 MT7986A 四核）。可运行 `/bin/coremark` 直接测试，或运行 `/etc/coremark.sh` 将结果写入 `/etc/bench.log`。
-
-CoreMark 上游包带有一次性首启任务：首次启动会安排在凌晨 4 点执行一次测试，记录结果后移除该 cron 任务；不会每天持续占用 CPU。需要立即测试时可手动运行上述命令。
-
-## opkg 软件源
-
-固件首次启动时会自动把 `/etc/opkg/distfeeds.conf` 中的：
-
-- `https://downloads.immortalwrt.org`
-- `https://mirrors.vsean.net/openwrt`
-
-统一替换为：
-
-- `https://mirrors.pku.edu.cn/immortalwrt`
-
-修改时使用 `sed -i.bak`，原始配置会保留为备份文件。
-
-## 使用
-
-进入 `Actions -> MTK-ALL -> Run workflow`：
-
-- 选择 `padavanonly` 或 `hanwckf` 编译 Redmi AX6000
-- 选择 `s20p` 编译 Super Gateway S20P
-- 选择 `ac2100` 只编译小米 AC2100（黑色圆筒版）
-- 选择 `all` 编译全部四个目标
-
-需要调试时可开启 SSH。
+- MTK 按 **设备配置 + 上游标识** 独立管理；NN6000 V2 的 Wi-Fi 与无 Wi-Fi 各自独立。
+- 同一组只保留最新正式 Release。必须先完成新固件上传、发布和 Git tag 校验，才会清理该组更早的正式 Release 及附件；不删除 Git tags，也不清理别组固件。
+- Release 记录构建配置提交、实际源码提交与构建记录，附固件、完整配置和可用的 manifest。
+- 构建产物也会保存为 Actions Artifact，即使 Release 发布失败也可从对应运行记录查找。
+- `Auto-Clean` 只清理过期 Actions 运行记录；`Cache-Clean` 定期清理构建缓存，不删除 Release。
 
 ## 配置结构
 
-- `Config/Redmi-AX6000.txt`：Redmi AX6000 双布局设备选择
-- `Config/Super-Gateway-S20P.txt`：Super Gateway S20P / Filogic 设备、LuCI 插件、UA3F、WireGuard、Bash、iperf3、CoreMark、mmc-utils、NVMe、简体中文与 USB 驱动配置
-- `Config/GENERAL.txt`：通用构建配置，包括 OpenSSH、uHTTPd、TTYD、DDNS 等
-- `Config/Xiaomi-AC2100.txt`：小米 AC2100 的 MT7621 设备选择
-- `Config/PRIVATE.txt`：通用私人插件选择，AC2100 排除 OpenClash
-- `Scripts/Packages.sh`：AX6000 与 S20P 每次拉取最新 OpenClash dev；S20P 额外获取 UA3F 最新正式版与 Aurora app/theme
-- `Scripts/Download-Mihomo.sh`：S20P 每次构建时下载、校验并预装官方最新稳定版 Mihomo ARM64 内核
-- `Scripts/Handles.sh`：源码修正扩展
-- `Scripts/Settings.sh`：OpenSSH root 登录、S20P Bash 默认登录 Shell、简体中文默认语言与 opkg 北大镜像设置
-- `.github/workflows/MTK-ALL.yml`：编译入口与设备 / 上游选择
-- `.github/workflows/WRT-CORE.yml`：公共编译核心
+| 文件 / 目录 | 说明 |
+| --- | --- |
+| [Config/GENERAL.txt](Config/GENERAL.txt) | MTK 通用配置 |
+| [Config/PRIVATE.txt](Config/PRIVATE.txt) | MTK 私人插件配置 |
+| [Config/Redmi-AX6000.txt](Config/Redmi-AX6000.txt) | AX6000 双布局 |
+| [Config/Super-Gateway-S20P.txt](Config/Super-Gateway-S20P.txt) | S20P 机型与功能配置 |
+| [Config/Xiaomi-AC2100.txt](Config/Xiaomi-AC2100.txt) | AC2100 机型配置 |
+| [nn6000v2/Config](https://github.com/FmikGy/build_immortalwrt/tree/nn6000v2/Config) | NN6000 V2 通用、私人及 Wi-Fi / 无 Wi-Fi 配置 |
+| [Scripts/](Scripts/) | 软件包获取、适配与首启设置 |
+| [.github/workflows/](.github/workflows/) | 构建、发布及清理工作流 |
 
-最终完整 `.config` 会在每次编译后随固件一起上传，Release 页面同时显示实际进入固件的 LuCI 插件与主题列表。
+## 刷写前注意事项
 
-## U-Boot
+- 下载对应机型、上游和分区布局的固件，不混用 Redmi AX6000 普通/stock、Xiaomi/Redmi AC2100 或 NN6000 的不同设备固件。
+- 跨源码、跨内核升级前核对 U-Boot/Breed、分区布局和恢复方式，备份原配置及可恢复固件；不要默认保留旧设置。
+- 超频、硬件 NAT、流量卸载及外设支持需在实机上验证，构建成功并不代表实际稳定运行。
+- 固件允许 OpenSSH root 密码登录。首次启动请设置强密码并修改默认无线密码，不要将 SSH 密码登录直接暴露给公网。
+- 本仓库为个人定制构建，刷写及使用风险自行承担。
 
-参考：[`hanwckf/bl-mt798x`](https://github.com/hanwckf/bl-mt798x)
+## 致谢
+
+感谢 [ImmortalWrt](https://github.com/immortalwrt/immortalwrt)、[padavanonly](https://github.com/padavanonly)、[hanwckf](https://github.com/hanwckf)、[VIKINGYFY/OpenWRT-CI](https://github.com/VIKINGYFY/OpenWRT-CI) 及各软件包作者。
+
+MT798x U-Boot 参考：[hanwckf/bl-mt798x](https://github.com/hanwckf/bl-mt798x)。
+
