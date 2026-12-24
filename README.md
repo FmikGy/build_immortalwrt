@@ -77,13 +77,13 @@
 - 频率控制：`cpufreq`、`luci-app-cpufreq`。
 - 存储：Dockerman、DiskMan、FileBrowser Go、Samba 4、VSFTPD，USB 存储及常用文件系统驱动。
 - 外设：USB 网卡、手机网络共享、蜂窝 modem 等。
-- 系统：OpenSSH/SFTP、TTYD、uHTTPd、Node.js 22 + npm、iperf3、htop、nano。
+- 系统：OpenSSH/SFTP、TTYD、uHTTPd、Node.js 22 + npm、iperf3、htop、nano，root 默认登录 Shell 为 Bash（保留 `/bin/sh` 的 BusyBox ash）。
 - 显式排除 HomeProxy、自动重启、GECOOS AC、Mini Disk Manager、Partexp、WolUltra 和 Dropbear。
 
 ## 软件包与版本策略
 
-- **OpenClash**：AX6000 和 S20P 跟踪 [官方 dev 分支](https://github.com/vernesong/OpenClash)，重新获取源码，不锁定旧版本。
-- **Mihomo**：S20P 从 [MetaCubeX/Mihomo](https://github.com/MetaCubeX/mihomo/releases/latest) 获取最新正式版 ARM64 内核，验证 SHA-256 后预装至 OpenClash；下载或校验失败时停止构建。
+- **OpenClash**：AX6000 和 S20P 跟踪 [官方 dev 分支](https://github.com/vernesong/OpenClash)，NN6000 V2 跟踪 [最新正式版](https://github.com/vernesong/OpenClash/releases/latest) 的标签，均重新获取源码。
+- **Mihomo**：S20P 与 NN6000 V2 从 [MetaCubeX/Mihomo](https://github.com/MetaCubeX/mihomo/releases/latest) 获取最新正式版 ARM64 内核，验证 SHA-256 后预装至 OpenClash；下载或校验失败时停止构建。
 - **UA3F**：S20P 与 NN6000 V2 跟踪 [SunBK201/UA3F 最新正式版](https://github.com/SunBK201/UA3F/releases/latest)，不使用预发布版或固定旧版本；官方包 `ua3f` 自带 LuCI 页面。
 - **Aurora**：S20P 从 [luci-theme-aurora](https://github.com/eamonxg/luci-theme-aurora) 与 [luci-app-aurora-config](https://github.com/eamonxg/luci-app-aurora-config) 获取源码。
 - MTK 固件首次启动尝试将 opkg 软件源的 ImmortalWrt 官方或 vsean 地址替换为北大 ImmortalWrt 镜像，保留备份文件。
