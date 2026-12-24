@@ -227,7 +227,12 @@ jobs:
         run: |
           cd ./wrt/
 
-          make download -j$(nproc)
+          # Reuse valid downloads; if parallel fetches fail, retry serially with
+          # full output. Keep upstream hashes enforced, and fail if retry fails.
+          if ! make download -j"$(nproc)"; then
+            echo "::warning::Parallel package download failed; retrying with -j1 V=s."
+            make download -j1 V=s
+          fi
 
       - name: Compile Firmware
         if: ${{ !inputs.WRT_TEST }}
