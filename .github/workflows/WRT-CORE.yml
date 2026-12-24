@@ -208,7 +208,671 @@ jobs:
               exit 1
             }
           done
-          if grep -Eq '^CONFIG_LUCI_APP_OPENCLASH_INCLUDE_CORE=[ym]$' .config; then
+          if grep -Eq '^CONFIG_PACKAGE_(smartdns|luci-app-smartdns|luci-i18n-smartdns-[^=]+)=[ym]
+            echo 'Disable OpenClash built-in core; CI supplies the latest stable Mihomo.'
+            exit 1
+          fi
+          grep -q '^root:[^:]*:0:0:root:/root:/bin/bash$' package/base-files/files/etc/passwd
+          make clean -j"$(nproc)"
+
+      - name: Preinstall latest stable Mihomo ARM64
+        if: ${{ !inputs.WRT_TEST }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          "$GITHUB_WORKSPACE/Scripts/Download-Mihomo.sh"
+
+      - name: Download Packages
+        if: ${{ !inputs.WRT_TEST }}
+        run: |
+          cd ./wrt/
+
+          # Reuse valid downloads; if parallel fetches fail, retry serially with
+          # full output. Keep upstream hashes enforced, and fail if retry fails.
+          if ! make download -j"$(nproc)"; then
+            echo "::warning::Parallel package download failed; retrying with -j1 V=s."
+            make download -j1 V=s
+          fi
+
+      - name: Compile Firmware
+        if: ${{ !inputs.WRT_TEST }}
+        run: |
+          cd ./wrt/
+
+          make -j$(nproc) || make -j1 V=s
+
+      - name: Save Build Cache
+        if: ${{ !inputs.WRT_TEST && success() && steps.cache-restore.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          key: ${{env.WRT_CACHE_KEY}}
+          path: |
+            ./wrt/.ccache
+            ./wrt/staging_dir/host*
+            ./wrt/staging_dir/tool*
+
+      - name: Machine Information
+        run: |
+          cd ./wrt/
+
+          echo "======================="
+          lscpu | grep -E "name|Core|Thread"
+          echo "======================="
+          df -h
+          echo "======================="
+          du -h --max-depth=1
+          echo "======================="
+
+      - name: Package Firmware
+        run: |
+          cd ./wrt/ && mkdir ./upload/
+
+          cp -f ./.config ./upload/Config-"$WRT_CONFIG"-"$WRT_INFO"-"$WRT_BRANCH"-"$WRT_DATE".txt
+
+          if [[ "$WRT_TEST" != 'true' ]]; then
+            echo "WRT_KVER=$(find ./bin/targets/ -type f -name "*.manifest" -exec grep -oP '^kernel - \K[\d\.]+' {} \;)" >> $GITHUB_ENV
+            echo "WRT_LIST=$(find ./bin/targets/ -type f -name "*.manifest" -exec grep -oP '^luci-(app|theme)[^ ]*' {} \; | tr '\n' ' ')" >> $GITHUB_ENV
+
+            find ./bin/targets/ -iregex ".*\(buildinfo\|json\|sha256sums\|packages\)$" -exec rm -rf {} +
+
+            for FILE in $(find ./bin/targets/ -type f -iname "*$WRT_TARGET*") ; do
+              EXT=$(basename $FILE | cut -d '.' -f 2-)
+              NAME=$(basename $FILE | cut -d '.' -f 1 | grep -io "\($WRT_TARGET\).*")
+              NEW_FILE="$NAME"-"$WRT_INFO"-"$WRT_BRANCH"-"$WRT_WIFI"-"$WRT_DATE"."$EXT"
+              mv -f $FILE ./upload/$NEW_FILE
+            done
+
+            find ./bin/targets/ -type f -exec mv -f {} ./upload/ \;
+
+            make clean -j$(nproc)
+          fi
+
+      - name: Upload configuration artifact
+        if: ${{ inputs.WRT_TEST }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.WRT_CONFIG }}-configuration
+          path: ./wrt/upload/*.txt
+          if-no-files-found: error
+
+      - name: Record release metadata
+        if: ${{ !inputs.WRT_TEST }}
+        id: release-metadata
+        run: |
+          set -euo pipefail
+          ARTIFACT_NAME="$WRT_CONFIG-firmware-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          {
+            printf 'artifact_name=%s\n' "${ARTIFACT_NAME:-}"
+            printf 'build_attempt=%s\n' "$GITHUB_RUN_ATTEMPT"
+            printf 'info=%s\n' "${WRT_INFO:-}"
+            printf 'date=%s\n' "${WRT_DATE:-}"
+            printf 'hash=%s\n' "${WRT_HASH:-}"
+            printf 'target=%s\n' "${WRT_TARGET:-}"
+            printf 'kver=%s\n' "${WRT_KVER:-}"
+            printf 'plugins=%s\n' "${WRT_LIST:-}"
+            printf 'ua3f_version=%s\n' "${UA3F_VERSION:-}"
+            printf 'ua3f_commit=%s\n' "${UA3F_COMMIT:-}"
+            printf 'openclash_version=%s\n' "${OPENCLASH_VERSION:?Missing OpenClash version from build}"
+            printf 'openclash_commit=%s\n' "${OPENCLASH_COMMIT:?Missing OpenClash commit from build}"
+            printf 'mihomo_version=%s\n' "${MIHOMO_VERSION:?Missing Mihomo version from build}"
+            printf 'mihomo_sha256=%s\n' "${MIHOMO_SHA256:?Missing Mihomo asset digest from build}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Save firmware as a workflow artifact
+        if: ${{ !inputs.WRT_TEST }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.release-metadata.outputs.artifact_name }}
+          path: ./wrt/upload/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    name: Publish firmware
+    needs: core
+    if: ${{ !inputs.WRT_TEST }}
+    runs-on: ubuntu-24.04
+    permissions: {}
+    env:
+      BUILD_ATTEMPT: ${{ needs.core.outputs.build_attempt }}
+      WRT_INFO: ${{ needs.core.outputs.info }}
+      WRT_DATE: ${{ needs.core.outputs.date }}
+      WRT_HASH: ${{ needs.core.outputs.hash }}
+      WRT_TARGET: ${{ needs.core.outputs.target }}
+      WRT_KVER: ${{ needs.core.outputs.kver }}
+      WRT_LIST: ${{ needs.core.outputs.plugins }}
+      UA3F_VERSION: ${{ needs.core.outputs.ua3f_version }}
+      UA3F_COMMIT: ${{ needs.core.outputs.ua3f_commit }}
+      OPENCLASH_VERSION: ${{ needs.core.outputs.openclash_version }}
+      OPENCLASH_COMMIT: ${{ needs.core.outputs.openclash_commit }}
+      MIHOMO_VERSION: ${{ needs.core.outputs.mihomo_version }}
+      MIHOMO_SHA256: ${{ needs.core.outputs.mihomo_sha256 }}
+    steps:
+      - name: Check release token
+        env:
+          RELEASE_TOKEN: ${{ secrets.WRT_RELEASE_TOKEN }}
+        run: |
+          if [[ -z "$RELEASE_TOKEN" ]]; then
+            echo "::error::Configure WRT_RELEASE_TOKEN with Contents and Workflows write access for this repository. The firmware is available in this run's Artifacts."
+            exit 1
+          fi
+
+      - name: Download packaged firmware
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ needs.core.outputs.artifact_name }}
+          path: ./firmware-upload
+
+      - name: Upload firmware to a draft release
+        if: ${{ !inputs.WRT_TEST }}
+        id: firmware-release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          token: ${{ secrets.WRT_RELEASE_TOKEN }}
+          tag_name: ${{ env.WRT_CONFIG }}-${{ env.WRT_INFO }}-${{ env.WRT_BRANCH }}-${{ env.WRT_DATE }}-${{ github.run_id }}.${{ env.BUILD_ATTEMPT }}
+          target_commitish: ${{ github.sha }}
+          draft: true
+          fail_on_unmatched_files: true
+          files: ./firmware-upload/*.*
+          body: |
+            源码：${{env.WRT_REPO}}
+            分支：${{env.WRT_BRANCH}}
+            上游源码提交：${{env.WRT_HASH}}
+            构建配置提交：${{ github.sha }}
+            构建记录：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            配置：${{env.WRT_CONFIG}}
+            平台：${{env.WRT_TARGET}}
+
+            登录地址：${{env.WRT_IP}}
+            登录密码：${{env.WRT_PW}}
+
+            WIFI名称：${{env.WRT_SSID}}
+            WIFI密码：${{env.WRT_WORD}}
+
+            内核版本：${{env.WRT_KVER}}
+            插件列表：${{env.WRT_LIST}}
+            UA3F：${{ env.UA3F_VERSION }}（${{ env.UA3F_COMMIT }}）
+            OpenClash：${{ env.OPENCLASH_VERSION }}（${{ env.OPENCLASH_COMMIT }}）
+            Mihomo：${{ env.MIHOMO_VERSION }}（ARM64，预装）
+            Mihomo 下载资产 SHA-256：${{ env.MIHOMO_SHA256 }}
+
+      - name: Publish firmware and retain only the newest in this stream
+        if: ${{ !inputs.WRT_TEST }}
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          RELEASE_ID: ${{ steps.firmware-release.outputs.id }}
+          RELEASE_PREFIX: ${{ env.WRT_CONFIG }}-${{ env.WRT_INFO }}-${{ env.WRT_BRANCH }}-
+          RELEASE_TAG: ${{ env.WRT_CONFIG }}-${{ env.WRT_INFO }}-${{ env.WRT_BRANCH }}-${{ env.WRT_DATE }}-${{ github.run_id }}.${{ env.BUILD_ATTEMPT }}
+        with:
+          github-token: ${{ secrets.WRT_RELEASE_TOKEN }}
+          script: |
+            const { owner, repo } = context.repo;
+            const scope = { owner, repo };
+            const releaseId = Number(process.env.RELEASE_ID);
+            const tag = process.env.RELEASE_TAG;
+            const prefix = process.env.RELEASE_PREFIX;
+            if (!Number.isSafeInteger(releaseId) || releaseId <= 0 || !prefix) {
+              throw new Error('Missing release identity; nothing will be deleted.');
+            }
+
+            function version(name) {
+              if (!name?.startsWith(prefix)) return null;
+              const match = /^(\d{2}\.\d{2}\.\d{2}-\d{2}\.\d{2}\.\d{2})(?:-(\d+)\.(\d+))?$/.exec(name.slice(prefix.length));
+              return match && [match[1], BigInt(match[2] || '0'), BigInt(match[3] || '0')];
+            }
+            function compare(a, b) {
+              for (let i = 0; i < a.length; i++) {
+                if (a[i] !== b[i]) return a[i] > b[i] ? 1 : -1;
+              }
+              return 0;
+            }
+            async function hasFirmware(id) {
+              const assets = await github.paginate(github.rest.repos.listReleaseAssets,
+                { ...scope, release_id: id, per_page: 100 });
+              return assets.some(a => a.state === 'uploaded' && a.size > 0 && /\.(bin|img|itb|ubi|trx|img\.gz)$/i.test(a.name));
+            }
+
+            if (!version(tag)) throw new Error('Unexpected firmware tag format.');
+            const { data: candidate } = await github.rest.repos.getRelease({ ...scope, release_id: releaseId });
+            if (candidate.tag_name !== tag || candidate.prerelease || !(await hasFirmware(releaseId))) {
+              throw new Error('Firmware upload not verified; existing releases left untouched.');
+            }
+            if (candidate.draft) {
+              await github.rest.repos.updateRelease({ ...scope, release_id: releaseId, draft: false });
+            }
+            const published = (await github.rest.repos.getRelease({ ...scope, release_id: releaseId })).data;
+            if (published.draft || !published.published_at || published.tag_name !== tag) {
+              throw new Error('Publishing was not verified; existing releases left untouched.');
+            }
+            async function tagMatches(name, sha) {
+              const waits = [0, 1000, 2000, 4000, 8000, 16000];
+              for (const delay of waits) {
+                if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+                try {
+                  // Keep the tags/ namespace structural; only encode the tag name.
+                  const { data } = await github.request('GET /repos/{owner}/{repo}/git/ref/tags/{tag}', {
+                    ...scope, tag: name
+                  });
+                  if (data.ref !== 'refs/tags/' + name || !data.object) return false;
+                  let ref = data.object;
+                  for (let i = 0; ref.type === 'tag' && i < 5; i++) {
+                    ref = (await github.rest.git.getTag({ ...scope, tag_sha: ref.sha })).data.object;
+                  }
+                  return ref.type === 'commit' && ref.sha === sha;
+                } catch (error) {
+                  if (error.status !== 404) throw error;
+                  if (delay === waits[waits.length - 1]) {
+                    throw new Error(`Git tag "${name}" is not visible after retries; existing releases left untouched.`, { cause: error });
+                  }
+                  core.info(`Git tag "${name}" is not visible yet; retrying.`);
+                }
+              }
+            }
+            if (!(await tagMatches(tag, context.sha))) {
+              throw new Error('Published tag does not match the build checkout; existing releases left untouched.');
+            }
+
+            const releases = await github.paginate(github.rest.repos.listReleases, { ...scope, per_page: 100 });
+            const stream = releases.filter(r => !r.draft && !r.prerelease && r.published_at)
+              .map(r => ({ ...r, version: version(r.tag_name) })).filter(r => r.version)
+              .sort((a, b) => compare(b.version, a.version));
+            if (!stream.some(r => r.id === releaseId) || !(await hasFirmware(stream[0].id))) {
+              throw new Error('Newest firmware could not be verified; existing releases left untouched.');
+            }
+
+            const newest = stream[0];
+            if (newest.id !== releaseId && (!/^[a-f0-9]{40}$/i.test(newest.target_commitish ?? '') ||
+                !(await tagMatches(newest.tag_name, newest.target_commitish)))) {
+              throw new Error('Newest release tag could not be verified; existing releases left untouched.');
+            }
+            for (const release of stream) {
+              if (compare(release.version, newest.version) >= 0) continue;
+              try {
+                // Delete only this release record and its assets, never the Git tag.
+                await github.rest.repos.deleteRelease({ ...scope, release_id: release.id });
+              } catch (error) {
+                if (error.status !== 404) throw error; // Another finished run may already have removed it.
+              }
+            }
+
+  cache-rollover:
+    name: Roll cache generations
+    permissions:
+      actions: write
+    needs: core
+    if: ${{ !inputs.WRT_TEST && needs.core.result == 'success' }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: wrt-cache-rollover-${{github.ref}}-${{needs.core.outputs.cache_prefix}}
+      cancel-in-progress: false
+    env:
+      GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
+      GH_REPO: ${{github.repository}}
+      WRT_CACHE_PREFIX: ${{needs.core.outputs.cache_prefix}}
+      WRT_CACHE_KEY: ${{needs.core.outputs.cache_key}}
+    steps:
+      - name: Roll Build Cache
+        run: |
+          set -euo pipefail
+
+          CURRENT_CACHE_KEYS=$(gh cache list --repo "$GH_REPO" --key "$WRT_CACHE_KEY" --ref "$GITHUB_REF" --limit 100 --json key --jq '.[].key')
+          CURRENT_CACHE_FOUND=0
+          while IFS= read -r CACHE_KEY; do
+            if [ "$CACHE_KEY" = "$WRT_CACHE_KEY" ]; then
+              CURRENT_CACHE_FOUND=1
+              break
+            fi
+          done <<< "$CURRENT_CACHE_KEYS"
+
+          if [ "$CURRENT_CACHE_FOUND" -ne 1 ]; then
+            echo "skip cache rollover: current cache is not available yet"
+            exit 0
+          fi
+
+          gh cache list --repo "$GH_REPO" --key "$WRT_CACHE_PREFIX-" --ref "$GITHUB_REF" --limit 100 --json id,key --jq '.[] | [.id, .key] | @tsv' |
+            while IFS=$'\t' read -r CACHE_ID CACHE_KEY; do
+              [ -n "$CACHE_ID" ] || continue
+              [ "$CACHE_KEY" = "$WRT_CACHE_KEY" ] && continue
+              gh cache delete "$CACHE_ID" --repo "$GH_REPO" ||
+                echo "warning: failed to delete cache $CACHE_ID ($CACHE_KEY)"
+            done
+ .config; then
+            echo 'SmartDNS must remain disabled for NN6000 V2.'
+            exit 1
+          fi
+          if grep -Eq '^CONFIG_LUCI_APP_OPENCLASH_INCLUDE_CORE=[ym]
+            echo 'Disable OpenClash built-in core; CI supplies the latest stable Mihomo.'
+            exit 1
+          fi
+          grep -q '^root:[^:]*:0:0:root:/root:/bin/bash$' package/base-files/files/etc/passwd
+          make clean -j"$(nproc)"
+
+      - name: Preinstall latest stable Mihomo ARM64
+        if: ${{ !inputs.WRT_TEST }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          "$GITHUB_WORKSPACE/Scripts/Download-Mihomo.sh"
+
+      - name: Download Packages
+        if: ${{ !inputs.WRT_TEST }}
+        run: |
+          cd ./wrt/
+
+          # Reuse valid downloads; if parallel fetches fail, retry serially with
+          # full output. Keep upstream hashes enforced, and fail if retry fails.
+          if ! make download -j"$(nproc)"; then
+            echo "::warning::Parallel package download failed; retrying with -j1 V=s."
+            make download -j1 V=s
+          fi
+
+      - name: Compile Firmware
+        if: ${{ !inputs.WRT_TEST }}
+        run: |
+          cd ./wrt/
+
+          make -j$(nproc) || make -j1 V=s
+
+      - name: Save Build Cache
+        if: ${{ !inputs.WRT_TEST && success() && steps.cache-restore.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          key: ${{env.WRT_CACHE_KEY}}
+          path: |
+            ./wrt/.ccache
+            ./wrt/staging_dir/host*
+            ./wrt/staging_dir/tool*
+
+      - name: Machine Information
+        run: |
+          cd ./wrt/
+
+          echo "======================="
+          lscpu | grep -E "name|Core|Thread"
+          echo "======================="
+          df -h
+          echo "======================="
+          du -h --max-depth=1
+          echo "======================="
+
+      - name: Package Firmware
+        run: |
+          cd ./wrt/ && mkdir ./upload/
+
+          cp -f ./.config ./upload/Config-"$WRT_CONFIG"-"$WRT_INFO"-"$WRT_BRANCH"-"$WRT_DATE".txt
+
+          if [[ "$WRT_TEST" != 'true' ]]; then
+            echo "WRT_KVER=$(find ./bin/targets/ -type f -name "*.manifest" -exec grep -oP '^kernel - \K[\d\.]+' {} \;)" >> $GITHUB_ENV
+            echo "WRT_LIST=$(find ./bin/targets/ -type f -name "*.manifest" -exec grep -oP '^luci-(app|theme)[^ ]*' {} \; | tr '\n' ' ')" >> $GITHUB_ENV
+
+            find ./bin/targets/ -iregex ".*\(buildinfo\|json\|sha256sums\|packages\)$" -exec rm -rf {} +
+
+            for FILE in $(find ./bin/targets/ -type f -iname "*$WRT_TARGET*") ; do
+              EXT=$(basename $FILE | cut -d '.' -f 2-)
+              NAME=$(basename $FILE | cut -d '.' -f 1 | grep -io "\($WRT_TARGET\).*")
+              NEW_FILE="$NAME"-"$WRT_INFO"-"$WRT_BRANCH"-"$WRT_WIFI"-"$WRT_DATE"."$EXT"
+              mv -f $FILE ./upload/$NEW_FILE
+            done
+
+            find ./bin/targets/ -type f -exec mv -f {} ./upload/ \;
+
+            make clean -j$(nproc)
+          fi
+
+      - name: Upload configuration artifact
+        if: ${{ inputs.WRT_TEST }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.WRT_CONFIG }}-configuration
+          path: ./wrt/upload/*.txt
+          if-no-files-found: error
+
+      - name: Record release metadata
+        if: ${{ !inputs.WRT_TEST }}
+        id: release-metadata
+        run: |
+          set -euo pipefail
+          ARTIFACT_NAME="$WRT_CONFIG-firmware-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          {
+            printf 'artifact_name=%s\n' "${ARTIFACT_NAME:-}"
+            printf 'build_attempt=%s\n' "$GITHUB_RUN_ATTEMPT"
+            printf 'info=%s\n' "${WRT_INFO:-}"
+            printf 'date=%s\n' "${WRT_DATE:-}"
+            printf 'hash=%s\n' "${WRT_HASH:-}"
+            printf 'target=%s\n' "${WRT_TARGET:-}"
+            printf 'kver=%s\n' "${WRT_KVER:-}"
+            printf 'plugins=%s\n' "${WRT_LIST:-}"
+            printf 'ua3f_version=%s\n' "${UA3F_VERSION:-}"
+            printf 'ua3f_commit=%s\n' "${UA3F_COMMIT:-}"
+            printf 'openclash_version=%s\n' "${OPENCLASH_VERSION:?Missing OpenClash version from build}"
+            printf 'openclash_commit=%s\n' "${OPENCLASH_COMMIT:?Missing OpenClash commit from build}"
+            printf 'mihomo_version=%s\n' "${MIHOMO_VERSION:?Missing Mihomo version from build}"
+            printf 'mihomo_sha256=%s\n' "${MIHOMO_SHA256:?Missing Mihomo asset digest from build}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Save firmware as a workflow artifact
+        if: ${{ !inputs.WRT_TEST }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.release-metadata.outputs.artifact_name }}
+          path: ./wrt/upload/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    name: Publish firmware
+    needs: core
+    if: ${{ !inputs.WRT_TEST }}
+    runs-on: ubuntu-24.04
+    permissions: {}
+    env:
+      BUILD_ATTEMPT: ${{ needs.core.outputs.build_attempt }}
+      WRT_INFO: ${{ needs.core.outputs.info }}
+      WRT_DATE: ${{ needs.core.outputs.date }}
+      WRT_HASH: ${{ needs.core.outputs.hash }}
+      WRT_TARGET: ${{ needs.core.outputs.target }}
+      WRT_KVER: ${{ needs.core.outputs.kver }}
+      WRT_LIST: ${{ needs.core.outputs.plugins }}
+      UA3F_VERSION: ${{ needs.core.outputs.ua3f_version }}
+      UA3F_COMMIT: ${{ needs.core.outputs.ua3f_commit }}
+      OPENCLASH_VERSION: ${{ needs.core.outputs.openclash_version }}
+      OPENCLASH_COMMIT: ${{ needs.core.outputs.openclash_commit }}
+      MIHOMO_VERSION: ${{ needs.core.outputs.mihomo_version }}
+      MIHOMO_SHA256: ${{ needs.core.outputs.mihomo_sha256 }}
+    steps:
+      - name: Check release token
+        env:
+          RELEASE_TOKEN: ${{ secrets.WRT_RELEASE_TOKEN }}
+        run: |
+          if [[ -z "$RELEASE_TOKEN" ]]; then
+            echo "::error::Configure WRT_RELEASE_TOKEN with Contents and Workflows write access for this repository. The firmware is available in this run's Artifacts."
+            exit 1
+          fi
+
+      - name: Download packaged firmware
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ needs.core.outputs.artifact_name }}
+          path: ./firmware-upload
+
+      - name: Upload firmware to a draft release
+        if: ${{ !inputs.WRT_TEST }}
+        id: firmware-release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          token: ${{ secrets.WRT_RELEASE_TOKEN }}
+          tag_name: ${{ env.WRT_CONFIG }}-${{ env.WRT_INFO }}-${{ env.WRT_BRANCH }}-${{ env.WRT_DATE }}-${{ github.run_id }}.${{ env.BUILD_ATTEMPT }}
+          target_commitish: ${{ github.sha }}
+          draft: true
+          fail_on_unmatched_files: true
+          files: ./firmware-upload/*.*
+          body: |
+            源码：${{env.WRT_REPO}}
+            分支：${{env.WRT_BRANCH}}
+            上游源码提交：${{env.WRT_HASH}}
+            构建配置提交：${{ github.sha }}
+            构建记录：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            配置：${{env.WRT_CONFIG}}
+            平台：${{env.WRT_TARGET}}
+
+            登录地址：${{env.WRT_IP}}
+            登录密码：${{env.WRT_PW}}
+
+            WIFI名称：${{env.WRT_SSID}}
+            WIFI密码：${{env.WRT_WORD}}
+
+            内核版本：${{env.WRT_KVER}}
+            插件列表：${{env.WRT_LIST}}
+            UA3F：${{ env.UA3F_VERSION }}（${{ env.UA3F_COMMIT }}）
+            OpenClash：${{ env.OPENCLASH_VERSION }}（${{ env.OPENCLASH_COMMIT }}）
+            Mihomo：${{ env.MIHOMO_VERSION }}（ARM64，预装）
+            Mihomo 下载资产 SHA-256：${{ env.MIHOMO_SHA256 }}
+
+      - name: Publish firmware and retain only the newest in this stream
+        if: ${{ !inputs.WRT_TEST }}
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          RELEASE_ID: ${{ steps.firmware-release.outputs.id }}
+          RELEASE_PREFIX: ${{ env.WRT_CONFIG }}-${{ env.WRT_INFO }}-${{ env.WRT_BRANCH }}-
+          RELEASE_TAG: ${{ env.WRT_CONFIG }}-${{ env.WRT_INFO }}-${{ env.WRT_BRANCH }}-${{ env.WRT_DATE }}-${{ github.run_id }}.${{ env.BUILD_ATTEMPT }}
+        with:
+          github-token: ${{ secrets.WRT_RELEASE_TOKEN }}
+          script: |
+            const { owner, repo } = context.repo;
+            const scope = { owner, repo };
+            const releaseId = Number(process.env.RELEASE_ID);
+            const tag = process.env.RELEASE_TAG;
+            const prefix = process.env.RELEASE_PREFIX;
+            if (!Number.isSafeInteger(releaseId) || releaseId <= 0 || !prefix) {
+              throw new Error('Missing release identity; nothing will be deleted.');
+            }
+
+            function version(name) {
+              if (!name?.startsWith(prefix)) return null;
+              const match = /^(\d{2}\.\d{2}\.\d{2}-\d{2}\.\d{2}\.\d{2})(?:-(\d+)\.(\d+))?$/.exec(name.slice(prefix.length));
+              return match && [match[1], BigInt(match[2] || '0'), BigInt(match[3] || '0')];
+            }
+            function compare(a, b) {
+              for (let i = 0; i < a.length; i++) {
+                if (a[i] !== b[i]) return a[i] > b[i] ? 1 : -1;
+              }
+              return 0;
+            }
+            async function hasFirmware(id) {
+              const assets = await github.paginate(github.rest.repos.listReleaseAssets,
+                { ...scope, release_id: id, per_page: 100 });
+              return assets.some(a => a.state === 'uploaded' && a.size > 0 && /\.(bin|img|itb|ubi|trx|img\.gz)$/i.test(a.name));
+            }
+
+            if (!version(tag)) throw new Error('Unexpected firmware tag format.');
+            const { data: candidate } = await github.rest.repos.getRelease({ ...scope, release_id: releaseId });
+            if (candidate.tag_name !== tag || candidate.prerelease || !(await hasFirmware(releaseId))) {
+              throw new Error('Firmware upload not verified; existing releases left untouched.');
+            }
+            if (candidate.draft) {
+              await github.rest.repos.updateRelease({ ...scope, release_id: releaseId, draft: false });
+            }
+            const published = (await github.rest.repos.getRelease({ ...scope, release_id: releaseId })).data;
+            if (published.draft || !published.published_at || published.tag_name !== tag) {
+              throw new Error('Publishing was not verified; existing releases left untouched.');
+            }
+            async function tagMatches(name, sha) {
+              const waits = [0, 1000, 2000, 4000, 8000, 16000];
+              for (const delay of waits) {
+                if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+                try {
+                  // Keep the tags/ namespace structural; only encode the tag name.
+                  const { data } = await github.request('GET /repos/{owner}/{repo}/git/ref/tags/{tag}', {
+                    ...scope, tag: name
+                  });
+                  if (data.ref !== 'refs/tags/' + name || !data.object) return false;
+                  let ref = data.object;
+                  for (let i = 0; ref.type === 'tag' && i < 5; i++) {
+                    ref = (await github.rest.git.getTag({ ...scope, tag_sha: ref.sha })).data.object;
+                  }
+                  return ref.type === 'commit' && ref.sha === sha;
+                } catch (error) {
+                  if (error.status !== 404) throw error;
+                  if (delay === waits[waits.length - 1]) {
+                    throw new Error(`Git tag "${name}" is not visible after retries; existing releases left untouched.`, { cause: error });
+                  }
+                  core.info(`Git tag "${name}" is not visible yet; retrying.`);
+                }
+              }
+            }
+            if (!(await tagMatches(tag, context.sha))) {
+              throw new Error('Published tag does not match the build checkout; existing releases left untouched.');
+            }
+
+            const releases = await github.paginate(github.rest.repos.listReleases, { ...scope, per_page: 100 });
+            const stream = releases.filter(r => !r.draft && !r.prerelease && r.published_at)
+              .map(r => ({ ...r, version: version(r.tag_name) })).filter(r => r.version)
+              .sort((a, b) => compare(b.version, a.version));
+            if (!stream.some(r => r.id === releaseId) || !(await hasFirmware(stream[0].id))) {
+              throw new Error('Newest firmware could not be verified; existing releases left untouched.');
+            }
+
+            const newest = stream[0];
+            if (newest.id !== releaseId && (!/^[a-f0-9]{40}$/i.test(newest.target_commitish ?? '') ||
+                !(await tagMatches(newest.tag_name, newest.target_commitish)))) {
+              throw new Error('Newest release tag could not be verified; existing releases left untouched.');
+            }
+            for (const release of stream) {
+              if (compare(release.version, newest.version) >= 0) continue;
+              try {
+                // Delete only this release record and its assets, never the Git tag.
+                await github.rest.repos.deleteRelease({ ...scope, release_id: release.id });
+              } catch (error) {
+                if (error.status !== 404) throw error; // Another finished run may already have removed it.
+              }
+            }
+
+  cache-rollover:
+    name: Roll cache generations
+    permissions:
+      actions: write
+    needs: core
+    if: ${{ !inputs.WRT_TEST && needs.core.result == 'success' }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: wrt-cache-rollover-${{github.ref}}-${{needs.core.outputs.cache_prefix}}
+      cancel-in-progress: false
+    env:
+      GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
+      GH_REPO: ${{github.repository}}
+      WRT_CACHE_PREFIX: ${{needs.core.outputs.cache_prefix}}
+      WRT_CACHE_KEY: ${{needs.core.outputs.cache_key}}
+    steps:
+      - name: Roll Build Cache
+        run: |
+          set -euo pipefail
+
+          CURRENT_CACHE_KEYS=$(gh cache list --repo "$GH_REPO" --key "$WRT_CACHE_KEY" --ref "$GITHUB_REF" --limit 100 --json key --jq '.[].key')
+          CURRENT_CACHE_FOUND=0
+          while IFS= read -r CACHE_KEY; do
+            if [ "$CACHE_KEY" = "$WRT_CACHE_KEY" ]; then
+              CURRENT_CACHE_FOUND=1
+              break
+            fi
+          done <<< "$CURRENT_CACHE_KEYS"
+
+          if [ "$CURRENT_CACHE_FOUND" -ne 1 ]; then
+            echo "skip cache rollover: current cache is not available yet"
+            exit 0
+          fi
+
+          gh cache list --repo "$GH_REPO" --key "$WRT_CACHE_PREFIX-" --ref "$GITHUB_REF" --limit 100 --json id,key --jq '.[] | [.id, .key] | @tsv' |
+            while IFS=$'\t' read -r CACHE_ID CACHE_KEY; do
+              [ -n "$CACHE_ID" ] || continue
+              [ "$CACHE_KEY" = "$WRT_CACHE_KEY" ] && continue
+              gh cache delete "$CACHE_ID" --repo "$GH_REPO" ||
+                echo "warning: failed to delete cache $CACHE_ID ($CACHE_KEY)"
+            done
+ .config; then
             echo 'Disable OpenClash built-in core; CI supplies the latest stable Mihomo.'
             exit 1
           fi
