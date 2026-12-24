@@ -86,7 +86,7 @@
 - **Mihomo**：S20P 与 NN6000 V2 从 [MetaCubeX/Mihomo](https://github.com/MetaCubeX/mihomo/releases/latest) 获取最新正式版 ARM64 内核，验证 SHA-256 后预装至 OpenClash；下载或校验失败时停止构建。
 - **UA3F**：S20P 与 NN6000 V2 跟踪 [SunBK201/UA3F 最新正式版](https://github.com/SunBK201/UA3F/releases/latest)，不使用预发布版或固定旧版本；官方包 `ua3f` 自带 LuCI 页面。
 - **Aurora**：S20P 从 [luci-theme-aurora](https://github.com/eamonxg/luci-theme-aurora) 与 [luci-app-aurora-config](https://github.com/eamonxg/luci-app-aurora-config) 获取源码。
-- MTK 固件首次启动尝试将 opkg 软件源的 ImmortalWrt 官方或 vsean 地址替换为北大 ImmortalWrt 镜像，保留备份文件。
+- MTK 固件首次启动尝试将 opkg 软件源的 ImmortalWrt 官方或 vsean 地址替换为北大 ImmortalWrt 镜像；NN6000 V2 两版同样将 APK 默认软件源切换到该镜像，均保留备份和原仓库子路径。
 
 ## Release 与缓存管理
 
