@@ -94,3 +94,24 @@ grep -q '^root:[^:]*:0:0:root:/root:/bin/bash$' "$ROOT_PASSWD_FILE" || {
     echo "Unable to set root login shell to /bin/bash" >&2
     exit 1
 }
+
+# APK：与 MTK 机型保持一致，首启后切换为北京大学 ImmortalWrt 镜像。
+# 排在上游中文初始化脚本之后，仅调整官方/vsean 的默认软件源。
+mkdir -p ./package/base-files/files/etc/uci-defaults || exit 1
+cat > ./package/base-files/files/etc/uci-defaults/99-z-apk-pku-mirror <<'EOF' || exit 1
+#!/bin/sh
+
+DISTFEEDS="/etc/apk/repositories.d/distfeeds.list"
+[ -f "$DISTFEEDS" ] || exit 0
+
+# 保留 snapshots、targets、架构及 feeds 子路径，不修改自定义源。
+if grep -Eq 'https://(downloads\.immortalwrt\.org|mirrors\.vsean\.net/openwrt)/' "$DISTFEEDS"; then
+    sed -i.pku.bak \
+        -e 's,https://downloads\.immortalwrt\.org/,https://mirrors.pku.edu.cn/immortalwrt/,g' \
+        -e 's,https://mirrors\.vsean\.net/openwrt/,https://mirrors.pku.edu.cn/immortalwrt/,g' \
+        "$DISTFEEDS" || exit 1
+fi
+
+exit 0
+EOF
+chmod +x ./package/base-files/files/etc/uci-defaults/99-z-apk-pku-mirror || exit 1
