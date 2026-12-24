@@ -82,6 +82,10 @@ jobs:
       plugins: ${{ steps.release-metadata.outputs.plugins }}
       ua3f_version: ${{ steps.release-metadata.outputs.ua3f_version }}
       ua3f_commit: ${{ steps.release-metadata.outputs.ua3f_commit }}
+      openclash_version: ${{ steps.release-metadata.outputs.openclash_version }}
+      openclash_commit: ${{ steps.release-metadata.outputs.openclash_commit }}
+      mihomo_version: ${{ steps.release-metadata.outputs.mihomo_version }}
+      mihomo_sha256: ${{ steps.release-metadata.outputs.mihomo_sha256 }}
     steps:
       - name: Checkout Projects
         uses: actions/checkout@v4
@@ -195,7 +199,25 @@ jobs:
           "$GITHUB_WORKSPACE/Scripts/Settings.sh"
           make defconfig -j"$(nproc)"
           test "$(grep -E '^CONFIG_TARGET_DEVICE_.*=y$' .config)" = 'CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_link_nn6000-v2=y'
+          for pkg in bash luci-app-openclash ua3f; do
+            grep -Fxq "CONFIG_PACKAGE_${pkg}=y" .config || {
+              echo "Required NN6000 V2 package missing after make defconfig: ${pkg}"
+              exit 1
+            }
+          done
+          if grep -Eq '^CONFIG_LUCI_APP_OPENCLASH_INCLUDE_CORE=[ym]$' .config; then
+            echo 'Disable OpenClash built-in core; CI supplies the latest stable Mihomo.'
+            exit 1
+          fi
+          grep -q '^root:[^:]*:0:0:root:/root:/bin/bash$' package/base-files/files/etc/passwd
           make clean -j"$(nproc)"
+
+      - name: Preinstall latest stable Mihomo ARM64
+        if: ${{ !inputs.WRT_TEST }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          "$GITHUB_WORKSPACE/Scripts/Download-Mihomo.sh"
 
       - name: Download Packages
         if: ${{ !inputs.WRT_TEST }}
@@ -282,6 +304,10 @@ jobs:
             printf 'plugins=%s\n' "${WRT_LIST:-}"
             printf 'ua3f_version=%s\n' "${UA3F_VERSION:-}"
             printf 'ua3f_commit=%s\n' "${UA3F_COMMIT:-}"
+            printf 'openclash_version=%s\n' "${OPENCLASH_VERSION:?Missing OpenClash version from build}"
+            printf 'openclash_commit=%s\n' "${OPENCLASH_COMMIT:?Missing OpenClash commit from build}"
+            printf 'mihomo_version=%s\n' "${MIHOMO_VERSION:?Missing Mihomo version from build}"
+            printf 'mihomo_sha256=%s\n' "${MIHOMO_SHA256:?Missing Mihomo asset digest from build}"
           } >> "$GITHUB_OUTPUT"
 
       - name: Save firmware as a workflow artifact
@@ -310,6 +336,10 @@ jobs:
       WRT_LIST: ${{ needs.core.outputs.plugins }}
       UA3F_VERSION: ${{ needs.core.outputs.ua3f_version }}
       UA3F_COMMIT: ${{ needs.core.outputs.ua3f_commit }}
+      OPENCLASH_VERSION: ${{ needs.core.outputs.openclash_version }}
+      OPENCLASH_COMMIT: ${{ needs.core.outputs.openclash_commit }}
+      MIHOMO_VERSION: ${{ needs.core.outputs.mihomo_version }}
+      MIHOMO_SHA256: ${{ needs.core.outputs.mihomo_sha256 }}
     steps:
       - name: Check release token
         env:
@@ -356,6 +386,9 @@ jobs:
             内核版本：${{env.WRT_KVER}}
             插件列表：${{env.WRT_LIST}}
             UA3F：${{ env.UA3F_VERSION }}（${{ env.UA3F_COMMIT }}）
+            OpenClash：${{ env.OPENCLASH_VERSION }}（${{ env.OPENCLASH_COMMIT }}）
+            Mihomo：${{ env.MIHOMO_VERSION }}（ARM64，预装）
+            Mihomo 下载资产 SHA-256：${{ env.MIHOMO_SHA256 }}
 
       - name: Publish firmware and retain only the newest in this stream
         if: ${{ !inputs.WRT_TEST }}

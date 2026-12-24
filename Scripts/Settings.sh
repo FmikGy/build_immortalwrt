@@ -74,3 +74,23 @@ cat > ./package/base-files/files/etc/ssh/sshd_config.d/99-openwrt.conf <<'EOF'
 PermitRootLogin yes
 PasswordAuthentication yes
 EOF
+
+# GNU Bash is the default interactive login shell for root.
+# Do not alter /bin/sh or the BusyBox ash used by system scripts.
+ROOT_PASSWD_FILE="./package/base-files/files/etc/passwd"
+if [ ! -f "$ROOT_PASSWD_FILE" ]; then
+    echo "Root passwd file not found: $ROOT_PASSWD_FILE" >&2
+    exit 1
+fi
+ROOT_SHELL="$(awk -F: '$1 == "root" { print $7; exit }' "$ROOT_PASSWD_FILE")"
+if [ "$ROOT_SHELL" = "/bin/ash" ]; then
+    awk -F: 'BEGIN { OFS = ":" } $1 == "root" { $7 = "/bin/bash" } { print }' "$ROOT_PASSWD_FILE" > "${ROOT_PASSWD_FILE}.tmp" || exit 1
+    mv "${ROOT_PASSWD_FILE}.tmp" "$ROOT_PASSWD_FILE" || exit 1
+elif [ "$ROOT_SHELL" != "/bin/bash" ]; then
+    echo "Unexpected root login shell: ${ROOT_SHELL:-missing}" >&2
+    exit 1
+fi
+grep -q '^root:[^:]*:0:0:root:/root:/bin/bash$' "$ROOT_PASSWD_FILE" || {
+    echo "Unable to set root login shell to /bin/bash" >&2
+    exit 1
+}
