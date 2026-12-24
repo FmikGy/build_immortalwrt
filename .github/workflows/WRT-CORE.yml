@@ -187,6 +187,9 @@ jobs:
           ./scripts/feeds install -a
 
       - name: Custom Packages
+        env:
+          # Read-only workflow token avoids the shared anonymous GitHub API quota.
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           cd ./wrt/package/
           "$GITHUB_WORKSPACE/Scripts/Packages.sh"

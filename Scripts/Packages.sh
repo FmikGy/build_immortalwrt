@@ -63,7 +63,15 @@ UPDATE_PACKAGE "passwall" "Openwrt-Passwall/openwrt-passwall" "main" "pkg"
 UPDATE_PACKAGE "passwall2" "Openwrt-Passwall/openwrt-passwall2" "main" "pkg"
 INSTALL_UA3F_STABLE() {
     local release tag commit
-    release="$(curl -fsSL --retry 3 --connect-timeout 10 --max-time 30 \
+    local -a curl_args=(--fail --silent --show-error --location
+        --retry 3 --connect-timeout 10 --max-time 30
+        --header "Accept: application/vnd.github+json"
+        --header "X-GitHub-Api-Version: 2022-11-28")
+    if [[ -n "${GITHUB_TOKEN:-}" ]]; then
+        curl_args+=(--header "Authorization: Bearer ${GITHUB_TOKEN}")
+        echo "[Packages] Querying the latest stable UA3F release with GitHub Actions token."
+    fi
+    release="$(curl "${curl_args[@]}" \
         https://api.github.com/repos/SunBK201/UA3F/releases/latest)" || {
         echo "[Packages] Could not fetch the latest official UA3F release." >&2
         return 1
