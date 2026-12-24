@@ -73,7 +73,7 @@
 
 - 设备：`link_nn6000-v2`（`qualcommax/ipq60xx`）；Wi-Fi 与无 Wi-Fi 两版分别独立发布。
 - 界面：Aurora 主题及设置页，简体中文。默认管理地址 `192.168.1.1`。
-- 网络：OpenClash、UA3F、SmartDNS、WireGuard、UPnP、DDNS。
+- 网络：OpenClash、UA3F、WireGuard、UPnP、DDNS；不预装 SmartDNS 及其 LuCI 管理插件。
 - 频率控制：`cpufreq`、`luci-app-cpufreq`。
 - 存储：Dockerman、DiskMan、FileBrowser Go、Samba 4、VSFTPD，USB 存储及常用文件系统驱动。
 - 外设：USB 网卡、手机网络共享、蜂窝 modem 等。
