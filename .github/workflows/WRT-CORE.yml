@@ -135,8 +135,16 @@ jobs:
           cd ./wrt/
 
           if [[ "$WRT_CONFIG" == "Xiaomi-AC2100" ]]; then
-            # MT7621 keeps its own upstream device defaults, not the AX6000 Wi-Fi stack.
-            : > .config
+            # Vendor Wi-Fi/HNAT is opt-in; selecting this branch alone does not enable it.
+            if [[ "$WRT_SOURCE" == "fmikgy-24.10-vendor-wifi-hnat" ]]; then
+              test -f configs/ac2100-vendor.config || {
+                echo 'AC2100 vendor preset missing in upstream.'
+                exit 1
+              }
+              cp configs/ac2100-vendor.config .config
+            else
+              : > .config
+            fi
           else
             UPSTREAM_CONFIG="./defconfig/mt7986-ax6000.config"
             if [ ! -f "$UPSTREAM_CONFIG" ]; then
@@ -193,6 +201,18 @@ jobs:
             if grep -Eq "^CONFIG_PACKAGE_(${EXCLUDED_PACKAGES})=[ym]$" .config; then
               echo 'An excluded AC2100 package was selected (uHTTPd LuCI settings, MWAN3 Helper, OpenClash, TTYD or DDNS).'
               exit 1
+            fi
+            if [[ "$WRT_SOURCE" == "fmikgy-24.10-vendor-wifi-hnat" ]]; then
+              for pkg in ac2100-wifi kmod-ac2100-mt7603e kmod-ac2100-mt7615d kmod-ac2100-hnat ac2100-bndstrg; do
+                grep -Fxq "CONFIG_PACKAGE_${pkg}=y" .config || {
+                  echo "Required AC2100 vendor package missing after make defconfig: ${pkg}"
+                  exit 1
+                }
+              done
+              if grep -Eq '^CONFIG_PACKAGE_(kmod-mt76[^=]*|wpad[^=]*|hostapd[^=]*|wpa-supplicant[^=]*)=[ym]$' .config; then
+                echo 'Conflicting mt76/wpad wireless stack selected in AC2100 vendor build.'
+                exit 1
+              fi
             fi
           fi
 

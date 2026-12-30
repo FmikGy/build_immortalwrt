@@ -11,7 +11,7 @@
 | Redmi AX6000 | MT7986 | [padavanonly/immortalwrt-mt798x](https://github.com/padavanonly/immortalwrt-mt798x) · `openwrt-21.02` | MTK-ALL · Redmi AX6000 - padavanonly (21.02) |
 | Redmi AX6000 | MT7986 | [hanwckf/immortalwrt-mt798x](https://github.com/hanwckf/immortalwrt-mt798x) · `openwrt-21.02` | MTK-ALL · Redmi AX6000 - hanwckf (21.02) |
 | Super Gateway S20P | MT7986A / Filogic | [padavanonly/immortalwrt-mt798x-6.6](https://github.com/padavanonly/immortalwrt-mt798x-6.6) · `openwrt-24.10-6.6` | MTK-ALL · Super Gateway S20P - padavanonly (6.6) |
-| 小米 AC2100（黑色圆筒） | MT7621 | [FmikGy/immortalwrt-24.10](https://github.com/FmikGy/immortalwrt-24.10) · `openwrt-24.10` | MTK-ALL · 小米 AC2100（黑色圆筒）- FmikGy (24.10) |
+| 小米 AC2100（黑色圆筒） | MT7621 | [FmikGy/immortalwrt-24.10](https://github.com/FmikGy/immortalwrt-24.10/tree/ac2100-vendor-wifi-hnat) · `ac2100-vendor-wifi-hnat` | MTK-ALL · 小米 AC2100（黑色圆筒）- FmikGy (24.10 Vendor Wi-Fi/HNAT) |
 | Link NN6000 V2 | IPQ60XX | [VIKINGYFY/immortalwrt](https://github.com/VIKINGYFY/immortalwrt) · `main` | QCA-ALL · `nn6000v2` 分支 |
 
 仓库的 `main` 分支负责编译前三种 MTK 机型；[nn6000v2](https://github.com/FmikGy/build_immortalwrt/tree/nn6000v2) 分支专用于 NN6000 V2。每次构建浅克隆指定源码分支当时的最新提交。使用个人 fork 的构建跟踪 fork 的最新状态，不会自动将官方上游未同步的变更合并进 fork。
@@ -25,7 +25,7 @@
 - **Redmi AX6000 - padavanonly (21.02)**：AX6000，padavanonly 上游。
 - **Redmi AX6000 - hanwckf (21.02)**：AX6000，hanwckf 上游。
 - **Super Gateway S20P - padavanonly (6.6)**：S20P。
-- **小米 AC2100（黑色圆筒）- FmikGy (24.10)**：小米 AC2100（24.10）。
+- **小米 AC2100（黑色圆筒）- FmikGy (24.10 Vendor Wi-Fi/HNAT)**：小米 AC2100（24.10 厂商无线 / HNAT）。
 - **全部 MTK 设备（4 个构建任务）**：并行执行上述四个 MTK 构建任务，不包含 NN6000 V2。
 - `WRT_SSH`：可选的编译前 SSH 调试开关。
 
@@ -63,11 +63,12 @@
 ### 小米 AC2100（黑色圆筒）
 
 - 设备：`xiaomi_mi-router-ac2100`（`ramips/mt7621`），**不是红米 AC2100**。
-- 源码：个人 24.10 fork，Linux 6.6；使用 mt76 无线驱动与 firewall4/nftables，配置中包含 `kmod-nft-offload`。
+- 源码：个人 24.10 fork 的 `ac2100-vendor-wifi-hnat` 分支，Linux 6.6。继承上游 `configs/ac2100-vendor.config`，预装 MT7603E/MT7615D 厂商无线驱动、`ac2100-wifi`、`ac2100-bndstrg` 和 SDK HNAT，排除冲突的 mt76/wpad 无线栈。
+- 厂商无线与 SDK HNAT 默认关闭；首次使用建议通过有线 LuCI 配置 Wi-Fi。启用 SDK HNAT 前需关闭 firewall4 的流卸载，SDK 内核不自动回退到原生硬件卸载。详见 [上游移植说明](https://github.com/FmikGy/immortalwrt-24.10/blob/ac2100-vendor-wifi-hnat/docs/ac2100-vendor-port.md)。
 - 保留 LuCI（Bootstrap）、OpenSSH/SFTP、`uhttpd`、`uhttpd-mod-ubus`。
 - 不安装 OpenClash、TTYD、DDNS、MWAN3 Helper，也不安装 uHTTPd 专用 LuCI 设置页（`luci-app-uhttpd`）。
 - 当前 fork 含 [AC2100 1100 MHz 超频补丁](https://github.com/FmikGy/immortalwrt-24.10/commit/5fef5e3697deef5012b3fc479f617e8a2e76545b)，相较原厂 880 MHz 提高 25%。仅在满足时钟条件时设置 CPU PLL，否则保留 bootloader 频率；实际稳定性尚需实机验证。
-- 24.10 与旧版 Linux 5.10 固件使用不同 Release 标识（`fmikgy-24.10` 与 `fmikgy`）；旧固件不会因编译 24.10 被清理。不能假定跨版本配置或旧 HNAT 实现兼容。
+- 厂商版 Release 标识为 `fmikgy-24.10-vendor-wifi-hnat`；原 24.10 mt76 版（`fmikgy-24.10`）及旧 Linux 5.10 版（`fmikgy`）分别保留。不能假定跨无线驱动、内核或 HNAT 实现的配置兼容。
 
 ### Link NN6000 V2
 

@@ -13,7 +13,7 @@ on:
           - 'Redmi AX6000 - padavanonly (21.02)'
           - 'Redmi AX6000 - hanwckf (21.02)'
           - 'Super Gateway S20P - padavanonly (6.6)'
-          - '小米 AC2100（黑色圆筒）- FmikGy (24.10)'
+          - '小米 AC2100（黑色圆筒）- FmikGy (24.10 Vendor Wi-Fi/HNAT)'
           - '全部 MTK 设备（4 个构建任务）'
       WRT_SSH:
         description: '开启 SSH 编译调试（通常不需要）'
@@ -60,12 +60,12 @@ jobs:
     secrets: inherit
 
   ac2100:
-    if: ${{ inputs.WRT_SOURCE == '小米 AC2100（黑色圆筒）- FmikGy (24.10)' || inputs.WRT_SOURCE == '全部 MTK 设备（4 个构建任务）' }}
+    if: ${{ inputs.WRT_SOURCE == '小米 AC2100（黑色圆筒）- FmikGy (24.10 Vendor Wi-Fi/HNAT)' || inputs.WRT_SOURCE == '全部 MTK 设备（4 个构建任务）' }}
     uses: ./.github/workflows/WRT-CORE.yml
     with:
       WRT_CONFIG: Xiaomi-AC2100
-      WRT_SOURCE: fmikgy-24.10
+      WRT_SOURCE: fmikgy-24.10-vendor-wifi-hnat
       WRT_REPO: https://github.com/FmikGy/immortalwrt-24.10
-      WRT_BRANCH: openwrt-24.10
+      WRT_BRANCH: ac2100-vendor-wifi-hnat
       WRT_SSH: ${{ inputs.WRT_SSH }}
     secrets: inherit
