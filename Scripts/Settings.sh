@@ -78,6 +78,19 @@ EOF
     chmod +x ./package/base-files/files/etc/uci-defaults/99-luci-language-zh-cn
 fi
 
+# AC2100: explicitly select Aurora after the theme packages' own defaults run.
+# Bootstrap is retained as the dependency/fallback of the luci collection.
+if [[ "${WRT_CONFIG:-}" == "Xiaomi-AC2100" ]]; then
+    cat > ./package/base-files/files/etc/uci-defaults/99-z-ac2100-aurora <<'EOF'
+#!/bin/sh
+[ -d /www/luci-static/aurora ] || exit 1
+uci -q set luci.themes.Aurora='/luci-static/aurora' || exit 1
+uci -q set luci.main.mediaurlbase='/luci-static/aurora' || exit 1
+uci -q commit luci
+EOF
+    chmod +x ./package/base-files/files/etc/uci-defaults/99-z-ac2100-aurora
+fi
+
 # opkg：首启后统一切换为北京大学 ImmortalWrt 镜像。
 # 同时兼容上游默认 downloads.immortalwrt.org 与其首次启动后使用的 vsean 镜像。
 cat > ./package/base-files/files/etc/uci-defaults/99-opkg-pku-mirror <<'EOF'

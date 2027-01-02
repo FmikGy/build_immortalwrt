@@ -186,7 +186,7 @@ jobs:
           if [[ "$WRT_CONFIG" == "Xiaomi-AC2100" ]]; then
             for setting in TARGET_ramips TARGET_ramips_mt7621 \
               TARGET_ramips_mt7621_DEVICE_xiaomi_mi-router-ac2100 \
-              PACKAGE_luci PACKAGE_luci-theme-bootstrap PACKAGE_openssh-server \
+              PACKAGE_luci PACKAGE_luci-theme-bootstrap PACKAGE_luci-theme-aurora PACKAGE_openssh-server \
               PACKAGE_openssh-keygen PACKAGE_openssh-sftp-server \
               PACKAGE_uhttpd PACKAGE_uhttpd-mod-ubus; do
               grep -Fxq "CONFIG_${setting}=y" .config || {
@@ -194,6 +194,10 @@ jobs:
                 exit 1
               }
             done
+            if grep -Eq '^CONFIG_PACKAGE_luci-theme-argon=[ym]$' .config; then
+              echo 'AC2100 must use Aurora instead of Argon.'
+              exit 1
+            fi
             if grep -Eq '^CONFIG_PACKAGE_dropbear=[ym]$' .config; then
               echo 'AC2100 must use OpenSSH instead of Dropbear.'
               exit 1

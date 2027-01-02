@@ -4,3 +4,5 @@ CONFIG_TARGET_ramips_mt7621=y
 CONFIG_TARGET_ramips_mt7621_DEVICE_xiaomi_mi-router-ac2100=y
 CONFIG_PACKAGE_luci=y
 CONFIG_PACKAGE_luci-theme-bootstrap=y
+CONFIG_PACKAGE_luci-theme-aurora=y
+# CONFIG_PACKAGE_luci-theme-argon is not set

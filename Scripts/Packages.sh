@@ -69,3 +69,8 @@ if [[ "${WRT_CONFIG:-}" == "Super-Gateway-S20P" ]]; then
     UPDATE_PACKAGE "luci-app-aurora-config" "eamonxg/luci-app-aurora-config" "master" ""
     UPDATE_PACKAGE "luci-theme-aurora" "eamonxg/luci-theme-aurora" "master" ""
 fi
+
+# AC2100 24.10 supports Aurora's ucode templates. Keep this device's package list lean.
+if [[ "${WRT_CONFIG:-}" == "Xiaomi-AC2100" ]]; then
+    UPDATE_PACKAGE "luci-theme-aurora" "eamonxg/luci-theme-aurora" "master" ""
+fi

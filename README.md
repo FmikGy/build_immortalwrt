@@ -65,7 +65,7 @@
 - 设备：`xiaomi_mi-router-ac2100`（`ramips/mt7621`），**不是红米 AC2100**。
 - 源码：个人 24.10 fork 的 `ac2100-vendor-wifi-hnat` 分支，Linux 6.6。继承上游 `configs/ac2100-vendor.config`，预装 MT7603E/MT7615D 厂商无线驱动、`ac2100-wifi`、`ac2100-bndstrg` 和 SDK HNAT，排除冲突的 mt76/wpad 无线栈。
 - 厂商无线与 SDK HNAT 默认关闭；首次使用建议通过有线 LuCI 配置 Wi-Fi。启用 SDK HNAT 前需关闭 firewall4 的流卸载，SDK 内核不自动回退到原生硬件卸载。详见 [上游移植说明](https://github.com/FmikGy/immortalwrt-24.10/blob/ac2100-vendor-wifi-hnat/docs/ac2100-vendor-port.md)。
-- 保留 LuCI（Bootstrap）、OpenSSH/SFTP、`uhttpd`、`uhttpd-mod-ubus`。
+- 默认 LuCI 主题为 Aurora（`luci-theme-aurora`），保留 LuCI 依赖的 Bootstrap 作为备用，不安装 Argon；保留 OpenSSH/SFTP、`uhttpd`、`uhttpd-mod-ubus`。
 - 不安装 OpenClash、TTYD、DDNS、MWAN3 Helper，也不安装 uHTTPd 专用 LuCI 设置页（`luci-app-uhttpd`）。
 - 当前 fork 含 [AC2100 1100 MHz 超频补丁](https://github.com/FmikGy/immortalwrt-24.10/commit/5fef5e3697deef5012b3fc479f617e8a2e76545b)，相较原厂 880 MHz 提高 25%。仅在满足时钟条件时设置 CPU PLL，否则保留 bootloader 频率；实际稳定性尚需实机验证。
 - 厂商版 Release 标识为 `fmikgy-24.10-vendor-wifi-hnat`；原 24.10 mt76 版（`fmikgy-24.10`）及旧 Linux 5.10 版（`fmikgy`）分别保留。不能假定跨无线驱动、内核或 HNAT 实现的配置兼容。
@@ -86,7 +86,7 @@
 - **OpenClash**：AX6000 和 S20P 跟踪 [官方 dev 分支](https://github.com/vernesong/OpenClash)，NN6000 V2 跟踪 [最新正式版](https://github.com/vernesong/OpenClash/releases/latest) 的标签，均重新获取源码。
 - **Mihomo**：S20P 与 NN6000 V2 从 [MetaCubeX/Mihomo](https://github.com/MetaCubeX/mihomo/releases/latest) 获取最新正式版 ARM64 内核，验证 SHA-256 后预装至 OpenClash；下载或校验失败时停止构建。
 - **UA3F**：S20P 与 NN6000 V2 跟踪 [SunBK201/UA3F 最新正式版](https://github.com/SunBK201/UA3F/releases/latest)，不使用预发布版或固定旧版本；官方包 `ua3f` 自带 LuCI 页面。
-- **Aurora**：S20P 从 [luci-theme-aurora](https://github.com/eamonxg/luci-theme-aurora) 与 [luci-app-aurora-config](https://github.com/eamonxg/luci-app-aurora-config) 获取源码。
+- **Aurora**：S20P 和 AC2100 从 [luci-theme-aurora](https://github.com/eamonxg/luci-theme-aurora) 获取主题源码；S20P 另外安装 [luci-app-aurora-config](https://github.com/eamonxg/luci-app-aurora-config) 设置页。
 - MTK 固件首次启动尝试将 opkg 软件源的 ImmortalWrt 官方或 vsean 地址替换为北大 ImmortalWrt 镜像；NN6000 V2 两版同样将 APK 默认软件源切换到该镜像，均保留备份和原仓库子路径。
 
 ## Release 与缓存管理
