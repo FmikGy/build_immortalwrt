@@ -70,7 +70,11 @@ if [[ "${WRT_CONFIG:-}" == "Super-Gateway-S20P" ]]; then
     UPDATE_PACKAGE "luci-theme-aurora" "eamonxg/luci-theme-aurora" "master" ""
 fi
 
-# AC2100 24.10 supports Aurora's ucode templates. Keep this device's package list lean.
+# Aurora moved to the openwrt-aurora monorepo; install only the theme for AC2100.
 if [[ "${WRT_CONFIG:-}" == "Xiaomi-AC2100" ]]; then
-    UPDATE_PACKAGE "luci-theme-aurora" "eamonxg/luci-theme-aurora" "master" ""
+    UPDATE_PACKAGE "luci-theme-aurora" "eamonxg/openwrt-aurora" "main" "pkg"
+    test -f ./luci-theme-aurora/Makefile || {
+        echo "[Packages] Aurora theme package missing from upstream." >&2
+        exit 1
+    }
 fi
